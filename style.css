@@ -12,3 +12,18 @@
 .hour-head{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--muted);margin:14px 0 2px}.empty-list{padding:30px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:9px}
 @media(max-width:760px){.workspace-head{grid-template-columns:1fr}.type-tabs.three{grid-template-columns:1fr}.train-row{grid-template-columns:34px 56px 1fr}.train-row .train-code{grid-column:2}.train-row .route-text{grid-column:1/-1}.train-row .row-actions{grid-column:1/-1}}
 .type-tabs.three b{font-size:14px}
+.dev-btn{padding:9px 14px;font-size:13px}.dev-btn.on{border-color:var(--orange);color:var(--orange)}
+.dev-panel{width:min(820px,calc(100% - 24px))}
+.dev-panel .dialog-head,#devLogin .dialog-head{border-bottom:1px solid var(--line);padding-bottom:14px}
+.dev-count{margin:6px 0 0;font-size:12px}
+.dev-label{display:block;font-size:13px;font-weight:700;color:#48566d}.dev-label input{display:block;width:100%;margin-top:8px;border:1px solid #cbd5e2;border-radius:7px;padding:11px}
+.dev-error{color:#aa3f3f;font-size:13px;margin:8px 0 0}
+.dev-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center;margin-top:16px}.dev-actions.spread{justify-content:space-between}
+.dev-table-wrap{max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:9px}
+.dev-table{width:100%;border-collapse:collapse;font-size:14px}.dev-table th{position:sticky;top:0;background:#f8fafc;text-align:left;font-size:11px;letter-spacing:.1em;color:var(--muted);padding:10px;border-bottom:1px solid var(--line)}
+.dev-table td{padding:6px 8px;border-bottom:1px solid #eef2f7}.dev-table select,.dev-table input{width:100%;margin:0;border:1px solid #cbd5e2;border-radius:6px;padding:8px}.dev-table td:first-child{width:150px}.dev-table td:last-child{width:70px}
+.dev-empty{text-align:center;color:var(--muted);padding:24px!important}
+.dev-more{margin-top:14px;border:1px solid var(--line);border-radius:9px;padding:10px 14px}.dev-more summary{cursor:pointer;font-weight:700}.dev-more p{font-size:13px}
+.dev-file{cursor:pointer;display:inline-block}
+.dev-pass{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.dev-pass input{flex:1;min-width:160px;border:1px solid #cbd5e2;border-radius:7px;padding:10px}
+@media(max-width:720px){.dev-table td:first-child{width:110px}.dev-btn{font-size:12px;padding:8px 10px}}

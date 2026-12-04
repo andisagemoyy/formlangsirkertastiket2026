@@ -51,6 +51,21 @@ DATA KA GAPEKA 2026
   Jakarta Kota GAPEKA 2026. Daftar ada di window.KA_LIST dalam database.js.
 - Database sinyal dan wesel (LANGSIR_DB) tidak berubah dari versi sebelumnya.
 
+MODE PENGEMBANG (KELOLA PETUGAS)
+1. Klik tombol "Mode Pengembang" di kanan atas, lalu masukkan password.
+2. Tambah, ubah, atau hapus petugas (jabatan, nama, NIPP), lalu klik
+   "Simpan daftar".
+3. Nama petugas langsung muncul sebagai pilihan di kolom Schowing, PLR,
+   Masinis, dan PAP/PPKA pada "Data petugas dan jam". Kolom tetap bisa diketik
+   manual.
+4. Daftar tersimpan di browser komputer ini. Agar berlaku di semua komputer,
+   buka "Ekspor / impor" → "Unduh petugas.js", lalu ganti file petugas.js di
+   repo dengan file tersebut.
+5. Password bisa diganti di bagian "Ganti password" (berlaku di browser ini).
+6. Mode tetap aktif sampai tab ditutup atau klik "Keluar mode pengembang".
+Catatan: aplikasi berjalan tanpa server, jadi password ini hanya mencegah
+perubahan tidak sengaja oleh petugas, bukan pengamanan penuh.
+
 PENYIMPANAN
 Isian disimpan otomatis di localStorage browser pada komputer yang dipakai.
 Menutup halaman tidak menghapus data. Menghapus data browser, mengganti browser,
@@ -104,6 +119,8 @@ FILE UTAMA
 - database.js         daftar KA serta database sinyal/wesel
 - xlsx-template.js    pengisi file XLSX
 - xlsx-template-data.js templat XLSX dalam bentuk data JavaScript
+- petugas.js          daftar petugas bawaan
+- devmode.js          mode pengembang (kelola petugas)
 - jszip.min.js        mesin pembentuk paket XLSX untuk pemakaian offline
 - JSZIP-LICENSE.txt   lisensi komponen JSZip
 - form-langsir-asli.xls  salinan templat sumber untuk referensi

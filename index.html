@@ -11,11 +11,13 @@
   <script defer src="xlsx-template-data.js"></script>
   <script defer src="xlsx-template.js"></script>
   <script defer src="script.js"></script>
+  <script defer src="petugas.js"></script>
+  <script defer src="devmode.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><img src="kai.png" alt="KAI"><span>FORM LANGSIR<small>STASIUN JAKARTA KOTA</small></span></div>
-    <span class="offline">HTML · CSS · JS</span>
+    <button id="devBadge" class="ghost dev-btn" type="button">Mode Pengembang</button>
   </header>
 
   <main>
@@ -40,10 +42,10 @@
         <div class="staff-grid">
           <label>Jam mulai<input id="startTime" type="time"></label>
           <label>Jam selesai<input id="endTime" type="time"></label>
-          <label>Schowing<input id="staffSchowing" placeholder="Nama / NIPP"></label>
-          <label>PLR<input id="staffPlr" placeholder="Nama / NIPP"></label>
-          <label>Masinis<input id="staffMas" placeholder="Nama / NIPP"></label>
-          <label>PAP / PPKA<input id="staffPap" placeholder="Nama / NIPP"></label>
+          <label>Schowing<input id="staffSchowing" placeholder="Ketik atau pilih: Nama / NIPP"></label>
+          <label>PLR<input id="staffPlr" placeholder="Ketik atau pilih: Nama / NIPP"></label>
+          <label>Masinis<input id="staffMas" placeholder="Ketik atau pilih: Nama / NIPP"></label>
+          <label>PAP / PPKA<input id="staffPap" placeholder="Ketik atau pilih: Nama / NIPP"></label>
         </div>
       </details>
 
@@ -92,6 +94,30 @@
       <div id="stage2" class="stage" hidden></div>
       <div class="dialog-actions"><button type="button" id="deleteRoute" class="danger-text">Hapus isian</button><span></span><button type="button" class="ghost" data-close>Batal</button><button class="primary">Simpan</button></div>
     </form>
+  </dialog>
+
+
+  <dialog id="devLogin">
+    <form id="devLoginForm">
+      <div class="dialog-head"><div><p class="eyebrow">AKSES TERBATAS</p><h2>Mode Pengembang</h2></div><button type="button" class="close" data-dev-close>×</button></div>
+      <label class="dev-label">Password<input id="devPassword" type="password" autocomplete="current-password" required></label>
+      <p id="devError" class="dev-error" hidden>Password salah.</p>
+      <div class="dev-actions"><button type="button" class="ghost" data-dev-close>Batal</button><button class="primary">Masuk</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="devPanel" class="dev-panel">
+    <div class="dialog-head"><div><p class="eyebrow">MODE PENGEMBANG</p><h2>Kelola petugas</h2><p id="devCount" class="dev-count"></p></div><button type="button" class="close" data-dev-close>×</button></div>
+    <div class="dev-table-wrap"><table class="dev-table"><thead><tr><th>Jabatan</th><th>Nama</th><th>NIPP</th><th></th></tr></thead><tbody id="devRows"></tbody></table></div>
+    <div class="dev-actions spread"><button type="button" id="devAdd" class="ghost">+ Tambah petugas</button><button type="button" id="devSave" class="primary">Simpan daftar</button></div>
+    <details class="dev-more"><summary>Ekspor / impor</summary>
+      <p>Daftar tersimpan di browser ini. Unduh <b>petugas.js</b> lalu ganti file di repo supaya berlaku di semua komputer.</p>
+      <div class="dev-actions"><button type="button" id="devExport" class="ghost">Unduh petugas.js</button><label class="ghost dev-file">Muat petugas.js<input id="devImport" type="file" accept=".js,.json" hidden></label><button type="button" id="devReset" class="danger-text">Kembalikan ke bawaan</button></div>
+    </details>
+    <details class="dev-more"><summary>Ganti password</summary>
+      <form id="devPassForm" class="dev-pass"><input id="devNewPass" type="password" placeholder="Password baru (min. 6)" autocomplete="new-password"><input id="devNewPass2" type="password" placeholder="Ulangi password baru" autocomplete="new-password"><button class="ghost">Ganti</button></form>
+    </details>
+    <div class="dev-actions spread"><button type="button" id="devExit" class="danger-text">Keluar mode pengembang</button><button type="button" class="ghost" data-dev-close>Tutup</button></div>
   </dialog>
 
   <div id="toast" role="status" hidden></div>
