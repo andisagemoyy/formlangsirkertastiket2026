@@ -4,7 +4,7 @@
   // Password disimpan sebagai hash SHA-256, bukan teks biasa.
   // Catatan: aplikasi ini berjalan tanpa server, jadi password ini hanya
   // mencegah perubahan tidak sengaja, bukan pengamanan penuh.
-  const DEFAULT_HASH='0772b5cc806c209d66be6a3fe3ea1a13a6fe3885fa0658abdf8102fa9719532d'; // hash password awal; ganti lewat panel Mode Pengembang
+  const DEFAULT_HASH='8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'; // hash password awal; ganti lewat panel Mode Pengembang
   const KEY_LIST='formLangsirPetugasV1',KEY_HASH='formLangsirDevHash',KEY_SESSION='formLangsirDevOn';
   const ROLES=[['SCHOWING','Schowing','staffSchowing'],['PLR','PLR','staffPlr'],['MAS','Masinis','staffMas'],['PAP','PAP / PPKA','staffPap']];
   const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -86,7 +86,7 @@
       if(!Array.isArray(json))throw new Error('format');list=json.filter(p=>p&&p.name).map(p=>({role:ROLES.some(r=>r[0]===p.role)?p.role:'SCHOWING',name:String(p.name),nipp:String(p.nipp||'')}));renderPanel();toast(`${list.length} petugas dimuat. Klik Simpan untuk menerapkan.`);}
       catch{toast('File tidak dikenali. Pakai petugas.js hasil unduhan.');}e.target.value='';};
     $('#devPassForm').onsubmit=async e=>{e.preventDefault();const a=$('#devNewPass').value,b=$('#devNewPass2').value;
-      if(a.length<6)return toast('Password minimal 6 karakter.');if(a!==b)return toast('Konfirmasi password tidak sama.');
+      if(a.length<4)return toast('Password minimal 4 karakter.');if(a!==b)return toast('Konfirmasi password tidak sama.');
       localStorage.setItem(KEY_HASH,await sha256(a));$('#devNewPass').value=$('#devNewPass2').value='';toast('Password mode pengembang diganti (berlaku di browser ini).');};
     $('#devReset').onclick=()=>{if(!confirm('Kembalikan daftar petugas ke isi petugas.js bawaan?'))return;localStorage.removeItem(KEY_LIST);list=loadList();renderPanel();syncDatalists();toast('Daftar petugas dikembalikan ke bawaan.');};
     $('#devExit').onclick=()=>{setMode(false);$('#devPanel').close();toast('Mode pengembang dimatikan.');};
