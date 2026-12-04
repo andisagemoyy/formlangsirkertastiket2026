@@ -135,14 +135,61 @@ window.LANGSIR_DB = {
 };
 
 
-window.DINAS_DATA = {
-  MALAM: {
-    R: ["R25", "R127", "R57F", "R35", "R45", "R15", "R19", "R37", "R31", "R41", "R3", "R63", "R7001"],
-    L: ["L50F", "L20", "L132", "L46", "L2", "L16", "L7050", "L138", "L40", "L62"]
-  },
-  SIANG: { R: ["R29F", "R7049"], L: ["L30F", "L7002"] },
-  PAGI: {
-    R: ["R17", "R133", "R13", "R137", "R39", "R75", "R1", "R61"],
-    L: ["L32", "L14"]
-  }
-};
+// Daftar KA langsir GAPEKA 2026 (berlaku mulai 1 Desember 2026).
+// Sumber: Jadwal KA Stasiun Jakarta Kota GAPEKA 2026.
+// R: time = jam datang di JAKK, dao = jam tiba di DAO.
+// L: time = jam dinas lok, jakk = jam berangkat dari JAKK, ket = LD (lok dinas) / LL.
+window.KA_LIST = [
+  { type: "R", code: "R53", name: "BRAWIJAYA", relasi: "ML-GMR", time: "00:19", dao: "00:32" },
+  { type: "R", code: "R25", name: "MURIA", relasi: "SMT-GMR", time: "01:01", dao: "01:14" },
+  { type: "R", code: "R127", name: "PANGANDARAN", relasi: "SDR-GMR", time: "01:33", dao: "01:46" },
+  { type: "R", code: "R71F", name: "PURWOJAYA", relasi: "CP-GMR", time: "02:59", dao: "03:12" },
+  { type: "R", code: "R49", name: "GAJAYANA", relasi: "ML-GMR", time: "03:47", dao: "04:00" },
+  { type: "R", code: "R15", name: "ARGO DWIPANGGA", relasi: "SLO-GMR", time: "03:57", dao: "04:10" },
+  { type: "R", code: "R19", name: "MURIA", relasi: "SMT-GMR", time: "04:16", dao: "04:29" },
+  { type: "R", code: "R3", name: "ANGGREK", relasi: "SBI-GMR", time: "04:47", dao: "05:00" },
+  { type: "R", code: "R41", name: "PANDALUNGAN", relasi: "JR-GMR", time: "05:14", dao: "05:27" },
+  { type: "R", code: "R57", name: "SEMBRANI", relasi: "SBI-GMR", time: "06:20", dao: "06:33" },
+  { type: "R", code: "R125", name: "BATAVIA", relasi: "SLO-GMR", time: "06:39", dao: "06:52" },
+  { type: "R", code: "R61", name: "MANAHAN", relasi: "SLO-GMR", time: "06:56", dao: "07:09" },
+  { type: "R", code: "R79F", name: "GAJAYANA FAKULTATIF", relasi: "ML-GMR", time: "09:35", dao: "09:48" },
+  { type: "R", code: "R51", name: "BRAWIJAYA", relasi: "ML-GMR", time: "09:47", dao: "10:00" },
+  { type: "R", code: "R17", name: "MURIA", relasi: "SMT-GMR", time: "11:23", dao: "11:36" },
+  { type: "R", code: "R133", name: "PARAHYANGAN", relasi: "BD-GMR", time: "14:08", dao: "14:21" },
+  { type: "R", code: "R75F", name: "BOROBUDUR", relasi: "LPN-GMR", time: "14:21", dao: "14:34" },
+  { type: "R", code: "R29", name: "TAKSAKA", relasi: "YK-GMR", time: "15:23", dao: "15:36" },
+  { type: "R", code: "R137", name: "PARAHYANGAN", relasi: "BD-GMR", time: "15:40", dao: "15:53" },
+  { type: "R", code: "R13", name: "ARGO LAWU", relasi: "SLO-GMR", time: "15:57", dao: "16:10" },
+  { type: "R", code: "R55", name: "SEMBRANI", relasi: "SBI-GMR", time: "16:15", dao: "16:28" },
+  { type: "R", code: "R1", name: "ANGGREK", relasi: "SBI-GMR", time: "16:40", dao: "16:53" },
+  { type: "R", code: "R59", name: "MANAHAN", relasi: "SLO-GMR", time: "18:28", dao: "18:41" },
+  { type: "R", code: "R35", name: "ARGO ANJASMORO", relasi: "SBI-GMR", time: "19:05", dao: "19:18" },
+  { type: "R", code: "R45", name: "PANDALUNGAN 2", relasi: "JR-GMR", time: "21:23", dao: "21:36" },
+  { type: "R", code: "R33", name: "TAKSAKA", relasi: "YK-GMR", time: "22:22", dao: "22:35" },
+  { type: "L", code: "L54", name: "BRAWIJAYA", relasi: "GMR-ML", time: "03:59", jakk: "04:56", ket: "LL" },
+  { type: "L", code: "L130", name: "PAPANDAYAN", relasi: "GMR-GRT", time: "04:14", jakk: "05:07", ket: "LD" },
+  { type: "L", code: "L26", name: "MURIA", relasi: "GMR-SMT", time: "04:59", jakk: "05:49", ket: "LL" },
+  { type: "L", code: "L132", name: "PARAHYANGAN", relasi: "GMR-BD", time: "05:09", jakk: "06:05", ket: "LD" },
+  { type: "L", code: "L64F", name: "PURWOJAYA", relasi: "GMR-CP", time: "05:24", jakk: "06:25", ket: "LD" },
+  { type: "L", code: "L32", name: "TAKSAKA", relasi: "GMR-YK", time: "05:29", jakk: "06:40", ket: "LD" },
+  { type: "L", code: "L20", name: "MURIA", relasi: "GMR-SMT", time: "05:48", jakk: "06:53", ket: "LD" },
+  { type: "L", code: "L138", name: "PARAHYANGAN", relasi: "GMR-BD", time: "06:05", jakk: "07:05", ket: "LD" },
+  { type: "L", code: "L2", name: "ANGGREK", relasi: "GMR-SBI", time: "06:40", jakk: "07:24", ket: "LD" },
+  { type: "L", code: "L16", name: "ARGO DWIPANGGA", relasi: "GMR-SLO", time: "06:40", jakk: "07:53", ket: "LD" },
+  { type: "L", code: "L56", name: "SEMBRANI", relasi: "GMR-SBI", time: "07:04", jakk: "08:21", ket: "LD" },
+  { type: "L", code: "L46", name: "PANDALUNGAN 2", relasi: "GMR-JR", time: "07:45", jakk: "08:41", ket: "LD" },
+  { type: "L", code: "L126", name: "BATAVIA", relasi: "GMR-SLO", time: "08:08", jakk: "09:12", ket: "LD" },
+  { type: "L", code: "L60", name: "MANAHAN", relasi: "GMR-SLO", time: "09:08", jakk: "10:13", ket: "LD" },
+  { type: "L", code: "L18", name: "MURIA", relasi: "GMR-SMT", time: "15:14", jakk: "16:07", ket: "LL" },
+  { type: "L", code: "L52", name: "BRAWIJAYA", relasi: "GMR-ML", time: "15:44", jakk: "16:47", ket: "LL" },
+  { type: "L", code: "L76F", name: "BOROBUDUR", relasi: "GMR-LPN", time: "15:44", jakk: "16:33", ket: "LD" },
+  { type: "L", code: "L58", name: "SEMBRANI", relasi: "GMR-SBI", time: "16:56", jakk: "18:10", ket: "LL" },
+  { type: "L", code: "L50", name: "GAJAYANA", relasi: "GMR-ML", time: "17:50", jakk: "18:47", ket: "LD" },
+  { type: "L", code: "L4", name: "ANGGREK", relasi: "GMR-SBI", time: "18:18", jakk: "19:30", ket: "LL" },
+  { type: "L", code: "L14", name: "ARGO LAWU", relasi: "GMR-SLO", time: "18:57", jakk: "20:08", ket: "LD" },
+  { type: "L", code: "L42", name: "PANDALUNGAN", relasi: "GMR-JR", time: "19:39", jakk: "20:38", ket: "LD" },
+  { type: "L", code: "L34", name: "TAKSAKA", relasi: "GMR-YK", time: "20:19", jakk: "21:33", ket: "LD" },
+  { type: "L", code: "L62", name: "MANAHAN", relasi: "GMR-SLO", time: "21:18", jakk: "22:11", ket: "LL" },
+  { type: "L", code: "L36", name: "ARGO ANJASMORO", relasi: "GMR-SBI", time: "22:11", jakk: "23:02", ket: "LL" },
+  { type: "L", code: "L80F", name: "GAJAYANA FAKULTATIF", relasi: "GMR-ML", time: "22:41", jakk: "23:35", ket: "LD" }
+];

@@ -19,21 +19,9 @@
   </header>
 
   <main>
-    <section id="home">
-      <p class="eyebrow">PILIH DINAS</p>
-      <h1>Form langsir hari ini</h1>
-      <p class="lead">Pilih dinas. Daftar Rangkaian dan Lok Dinas langsung muncul.</p>
-      <div class="shift-options">
-        <button class="shift-option malam" data-shift="MALAM"><span>01</span><b>Malam</b><small>23 daftar langsir</small></button>
-        <button class="shift-option siang" data-shift="SIANG"><span>02</span><b>Siang</b><small>4 daftar langsir</small></button>
-        <button class="shift-option pagi" data-shift="PAGI"><span>03</span><b>Pagi</b><small>10 daftar langsir</small></button>
-      </div>
-    </section>
-
-    <section id="workspace" hidden>
+    <section id="workspace">
       <div class="workspace-head">
-        <button id="back" class="back">← Ganti dinas</button>
-        <div><p class="eyebrow">DINAS TERPILIH</p><h1 id="shiftTitle">Dinas Malam</h1></div>
+        <div><p class="eyebrow">GAPEKA 2026 · BERLAKU 1 DESEMBER 2026</p><h1>Form langsir JAKK</h1><p class="lead">Semua KA urut jam 00:00–24:00. Filter jam untuk menampilkan sebagian.</p></div>
         <div class="calendar-fields">
           <label class="date-field">Hari
             <select id="serviceDay">
@@ -48,7 +36,7 @@
       </div>
 
       <details class="staff-card">
-        <summary>Data petugas dan jam <span>opsional</span></summary>
+        <summary>Data petugas dan jam <span>opsional · berlaku untuk tanggal ini</span></summary>
         <div class="staff-grid">
           <label>Jam mulai<input id="startTime" type="time"></label>
           <label>Jam selesai<input id="endTime" type="time"></label>
@@ -59,22 +47,35 @@
         </div>
       </details>
 
-      <div class="type-tabs" role="tablist">
-        <button data-type="R" class="active" role="tab"><b>R</b><span>Langsir Rangkaian</span><small id="rCount"></small></button>
-        <button data-type="L" role="tab"><b>L</b><span>Lok Dinas</span><small id="lCount"></small></button>
+      <div class="type-tabs three" role="tablist">
+        <button data-view="ALL" class="active" role="tab"><b>R+L</b><span>Semua</span><small id="allCount"></small></button>
+        <button data-view="R" role="tab"><b>R</b><span>Langsir Rangkaian</span><small id="rCount"></small></button>
+        <button data-view="L" role="tab"><b>L</b><span>Lok Dinas</span><small id="lCount"></small></button>
+      </div>
+
+      <div class="hour-filter">
+        <label>Dari jam<select id="hourFrom"></select></label>
+        <label>Sampai jam<select id="hourTo"></select></label>
+        <div class="hour-presets">
+          <button type="button" class="ghost" data-preset="0,24">Semua</button>
+          <button type="button" class="ghost" data-preset="0,6">00–06</button>
+          <button type="button" class="ghost" data-preset="6,12">06–12</button>
+          <button type="button" class="ghost" data-preset="12,18">12–18</button>
+          <button type="button" class="ghost" data-preset="18,24">18–24</button>
+        </div>
       </div>
 
       <div class="selection-bar">
         <label class="select-all-label">
           <input id="selectAllShift" type="checkbox">
-          <span><b>Checklist semua dinasan</b><small id="selectionHint">0 form dipilih</small></span>
+          <span><b>Checklist semua yang tampil</b><small id="selectionHint">0 form dipilih</small></span>
         </label>
         <button id="clearSelection" class="ghost" type="button">Hapus checklist</button>
       </div>
 
       <div class="toolbar">
         <div><h2 id="listTitle">Langsir Rangkaian</h2><p id="listMeta"></p></div>
-        <div class="toolbar-actions"><button id="clearShift" class="ghost">Kosongkan dinas</button><button id="downloadExcel" class="primary">Cetak Form Terpilih</button></div>
+        <div class="toolbar-actions"><button id="clearShift" class="ghost">Kosongkan tanggal ini</button><button id="downloadExcel" class="primary">Cetak Form Terpilih</button></div>
       </div>
 
       <div id="trainList" class="train-list"></div>

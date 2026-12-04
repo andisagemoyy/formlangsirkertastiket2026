@@ -1,11 +1,14 @@
 (() => {
   'use strict';
-  const DB=window.LANGSIR_DB,DATA=window.DINAS_DATA,STORAGE='formLangsirJakkSimpleV1';
+  const DB=window.LANGSIR_DB,STORAGE='formLangsirJakkGapeka2026V1',SHIFT='HARIAN';
+  const minutes=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return h*60+m;};
+  const KA=[...window.KA_LIST].sort((a,b)=>minutes(a.time)-minutes(b.time)||a.type.localeCompare(b.type));
+  const kaInfo=(type,code)=>KA.find(k=>k.type===type&&k.code===code);
   const $=(s,root=document)=>root.querySelector(s),$$=(s,root=document)=>[...root.querySelectorAll(s)];
   const unique=values=>[...new Set(values.filter(Boolean))];
   const reverse=values=>[...values].reverse();
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const state={shift:'',type:'R',editing:'',data:loadData(),routes:[],selected:new Set()};
+  const state={shift:SHIFT,view:'ALL',formType:'R',hourFrom:0,hourTo:24,editing:'',data:loadData(),routes:[],selected:new Set()};
 
   function loadData(){try{return JSON.parse(localStorage.getItem(STORAGE))||{records:{},counters:{},duty:{}};}catch{return {records:{},counters:{},duty:{}};}}
   function saveData(){localStorage.setItem(STORAGE,JSON.stringify(state.data));}
@@ -46,9 +49,11 @@
   state.routes=buildRoutes();
 
   const dutyKey=()=>`${$('#serviceDate').value}|${state.shift}`;
-  const recordKey=code=>`${$('#serviceDate').value}|${state.shift}|${state.type}|${code}`;
+  const recordKey=(code,type=state.formType)=>`${$('#serviceDate').value}|${state.shift}|${type}|${code}`;
   const selectionKey=(type,code)=>`${type}|${code}`;
-  const allShiftOrders=()=>[...DATA[state.shift].R.map(code=>({code,type:'R'})),...DATA[state.shift].L.map(code=>({code,type:'L'}))];
+  const inHours=k=>{const h=Math.floor(minutes(k.time)/60),{hourFrom:f,hourTo:t}=state;if(f===t)return true;return f<t?h>=f&&h<t:h>=f||h<t;};
+  const visibleOrders=()=>{const list=KA.filter(k=>(state.view==='ALL'||k.type===state.view)&&inHours(k)),f=state.hourFrom;return state.hourFrom>state.hourTo?list.sort((a,b)=>(minutes(a.time)-f*60+1440)%1440-(minutes(b.time)-f*60+1440)%1440):list;};
+  const allShiftOrders=()=>KA;
   const selectedOrders=()=>allShiftOrders().filter(({code,type})=>state.selected.has(selectionKey(type,code)));
   const codePair=code=>code.startsWith('R')?'L'+code.slice(1):'R'+code.slice(1);
   const roman=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
@@ -58,21 +63,34 @@
   function currentDuty(){return state.data.duty[dutyKey()]||{};}
   function staff(){const duty=currentDuty();return {'SCHOWING':splitPerson(duty.staffSchowing||''),'PLR':splitPerson(duty.staffPlr||''),'MAS':splitPerson(duty.staffMas||''),'PAP/PPKA':splitPerson(duty.staffPap||'')};}
 
-  function selectShift(shift){state.shift=shift;state.type='R';state.selected.clear();$('#home').hidden=true;$('#workspace').hidden=false;$('#shiftTitle').textContent='Dinas '+shift[0]+shift.slice(1).toLowerCase();loadDuty();render();window.scrollTo({top:0,behavior:'smooth'});}
-  function loadDuty(){const d=currentDuty();$('#serviceDay').value=d.serviceDay||'';syncDayControl();$('#startTime').value=d.startTime||'';$('#endTime').value=d.endTime||'';$('#staffSchowing').value=d.staffSchowing||'';$('#staffPlr').value=d.staffPlr||'';$('#staffMas').value=d.staffMas||'';$('#staffPap').value=d.staffPap||'';}
+    function loadDuty(){const d=currentDuty();$('#serviceDay').value=d.serviceDay||'';syncDayControl();$('#startTime').value=d.startTime||'';$('#endTime').value=d.endTime||'';$('#staffSchowing').value=d.staffSchowing||'';$('#staffPlr').value=d.staffPlr||'';$('#staffMas').value=d.staffMas||'';$('#staffPap').value=d.staffPap||'';}
   function saveDuty(){state.data.duty[dutyKey()]={serviceDay:$('#serviceDay').value,startTime:$('#startTime').value,endTime:$('#endTime').value,staffSchowing:$('#staffSchowing').value,staffPlr:$('#staffPlr').value,staffMas:$('#staffMas').value,staffPap:$('#staffPap').value};saveData();}
+  function describe(record){
+    if(!record)return 'Jalur belum diisi — tetap masuk Excel';
+    if(record.type==='L'&&record.input)return `1. JAKK VII → ${record.input.entry||'DAO kosong'}, gandeng ${record.input.coupling||'DAO kosong'}<br>2. ${record.input.coupling||'DAO kosong'} → ${record.input.return||'JAKK kosong'}`;
+    return record.steps.map((s,i)=>`${i+1}. ${s.from_track||'Jalur kosong'} → ${s.to_track||'Jalur kosong'}`).join('<br>');
+  }
   function render(){
-    const codes=DATA[state.shift][state.type],allCodes=[...DATA[state.shift].R,...DATA[state.shift].L],savedAll=allCodes.filter(code=>state.data.records[`${$('#serviceDate').value}|${state.shift}|${code[0]}|${code}`]);
-    const savedType=codes.filter(code=>state.data.records[recordKey(code)]).length,selected=selectedOrders(),selectedType=codes.filter(code=>state.selected.has(selectionKey(state.type,code))).length,total=allCodes.length,pages=Math.ceil(selected.length/2),selectAll=$('#selectAllShift');
-    $$('.type-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.type===state.type));
-    $('#listTitle').textContent=state.type==='R'?'Langsir Rangkaian':'Lok Dinas';$('#listMeta').textContent=`${savedType} dari ${codes.length} sudah diisi · ${selectedType} dicentang`;
-    $('#rCount').textContent=`${DATA[state.shift].R.length} KA`;$('#lCount').textContent=`${DATA[state.shift].L.length} lok`;
-    $('#selectionHint').textContent=`${selected.length} dari ${total} form dipilih`;
-    selectAll.checked=selected.length===total;selectAll.indeterminate=selected.length>0&&selected.length<total;
+    const visible=visibleOrders(),selected=selectedOrders(),pages=Math.ceil(selected.length/2),selectAll=$('#selectAllShift');
+    const savedVisible=visible.filter(k=>state.data.records[recordKey(k.code,k.type)]).length,selectedVisible=visible.filter(k=>state.selected.has(selectionKey(k.type,k.code))).length;
+    $$('.type-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.view===state.view));
+    $$('[data-preset]').forEach(b=>b.classList.toggle('on',b.dataset.preset===`${state.hourFrom},${state.hourTo}`));
+    const hh=n=>String(n).padStart(2,'0')+':00';
+    $('#listTitle').textContent=(state.view==='R'?'Langsir Rangkaian':state.view==='L'?'Lok Dinas':'Semua langsir')+` · ${hh(state.hourFrom)}–${hh(state.hourTo)}`;
+    $('#listMeta').textContent=`${visible.length} tampil · ${savedVisible} sudah diisi · ${selectedVisible} dicentang`;
+    $('#allCount').textContent=`${KA.length} form`;$('#rCount').textContent=`${KA.filter(k=>k.type==='R').length} KA`;$('#lCount').textContent=`${KA.filter(k=>k.type==='L').length} lok`;
+    $('#selectionHint').textContent=`${selectedVisible} dari ${visible.length} yang tampil · total ${selected.length} dipilih`;
+    selectAll.checked=visible.length>0&&selectedVisible===visible.length;selectAll.indeterminate=selectedVisible>0&&selectedVisible<visible.length;
     $('#savedSummary').textContent=selected.length?`${selected.length} form dipilih · ${pages} lembar Letter`:'Belum ada form dipilih';
     $('#downloadExcel').disabled=$('#downloadExcelBottom').disabled=selected.length===0;
     $('#clearSelection').disabled=selected.length===0;
-    $('#trainList').innerHTML=codes.map(code=>{const record=state.data.records[recordKey(code)],checked=state.selected.has(selectionKey(state.type,code));let desc='Jalur belum diisi — tetap masuk Excel';if(record){if(record.type==='L'&&record.input){desc=`1. JAKK VII → ${record.input.entry||'DAO kosong'}, gandeng ${record.input.coupling||'DAO kosong'}<br>2. ${record.input.coupling||'DAO kosong'} → ${record.input.return||'JAKK kosong'}`;}else desc=record.steps.map((s,i)=>`${i+1}. ${s.from_track||'Jalur kosong'} → ${s.to_track||'Jalur kosong'}`).join('<br>');}return `<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(code)}" data-select-type="${state.type}" ${checked?'checked':''}><span></span></label><b class="train-code">${esc(code)}</b><div class="route-text">${record?'<b>Sudah disimpan</b>':''}${desc}</div><div class="row-actions"><button class="edit-route" data-code="${esc(code)}">${record?'Ubah jalur':'Isi jalur'}</button></div></article>`;}).join('');
+    let lastHour=-1;
+    $('#trainList').innerHTML=visible.length?visible.map(k=>{
+      const record=state.data.records[recordKey(k.code,k.type)],checked=state.selected.has(selectionKey(k.type,k.code)),hour=Math.floor(minutes(k.time)/60);
+      const head=hour!==lastHour?`<div class="hour-head">JAM ${String(hour).padStart(2,'0')}.00</div>`:'';lastHour=hour;
+      const timeLabel=k.type==='R'?'DATANG':'LOK DINAS',extra=k.type==='R'?`tiba DAO ${k.dao}`:`brkt JAKK ${k.jakk} · ${k.ket}`;
+      return `${head}<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(k.code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(k.code)}" data-select-type="${k.type}" ${checked?'checked':''}><span></span></label><div class="train-time">${esc(k.time)}<small>${timeLabel}</small></div><b class="train-code">${esc(k.code)}<span class="tag ${k.type==='R'?'r':''}">${k.type}</span></b><div class="route-text"><span class="train-name">${esc(k.name)} · ${esc(k.relasi)} · ${esc(extra)}</span>${record?'<b>Sudah disimpan</b>':''}${describe(record)}</div><div class="row-actions"><button class="edit-route" data-code="${esc(k.code)}" data-type="${k.type}">${record?'Ubah jalur':'Isi jalur'}</button></div></article>`;
+    }).join(''):'<div class="empty-list">Tidak ada KA pada rentang jam ini.</div>';
   }
 
   function options(values,current,placeholder){return `<option value="">${placeholder}</option>`+values.map(v=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(v)}</option>`).join('');}
@@ -132,9 +150,9 @@
     ];
   }
   function currentSteps(code,type,input){return type==='R'?stepsForR(code,input):stepsForL(code,input);}
-  function openRoute(code){
-    state.editing=recordKey(code);const record=state.data.records[state.editing];$('#recordKey').value=code;$('#dialogTitle').textContent=code;$('#deleteRoute').hidden=!record;
-    if(state.type==='R'){
+  function openRoute(code,type){
+    state.formType=type;state.editing=recordKey(code,type);const record=state.data.records[state.editing];$('#recordKey').value=code;$('#dialogTitle').textContent=code;$('#deleteRoute').hidden=!record;
+    if(state.formType==='R'){
       $('#routeHelp').textContent='Otomatis dua gerakan: R masuk DAO, lalu L kembali dari jalur DAO yang sama.';
       $('#stage1').innerHTML=rStage1Html(code);$('#stage2').innerHTML=rStage2Html(codePair(code));$('#stage2').hidden=false;
       $('.r-from').value=record?.input?.from||record?.steps?.[0]?.from_track||'';
@@ -153,38 +171,42 @@
   }
   function saveRoute(){
     const code=$('#recordKey').value;let input;
-    if(state.type==='R'){
+    if(state.formType==='R'){
       input={kind:'R',from:$('.r-from').value,dao:$('.r-dao').value,return:$('.r-return').value};
     }else{
       input={kind:'L',from:'JAKK VII',entry:$('.l-entry').value,coupling:$('.l-coupling').value,return:$('.l-return').value};
     }
-    const steps=currentSteps(code,state.type,input);
+    const steps=currentSteps(code,state.formType,input);
     const date=$('#serviceDate').value,existing=state.data.records[state.editing],daily=existing?.daily_number||nextNumber(date);
-    state.data.records[state.editing]={date,shift:state.shift,type:state.type,code,daily_number:daily,number:existing?.number||numberText(daily,date),input,steps,updated_at:new Date().toISOString()};saveData();saveDuty();$('#routeDialog').close();render();toast(`${code} berhasil disimpan.`);return true;
+    state.data.records[state.editing]={date,shift:state.shift,type:state.formType,code,daily_number:daily,number:existing?.number||numberText(daily,date),input,steps,updated_at:new Date().toISOString()};saveData();saveDuty();$('#routeDialog').close();render();toast(`${code} berhasil disimpan.`);return true;
   }
   function deleteRoute(){if(!state.data.records[state.editing])return;delete state.data.records[state.editing];saveData();$('#routeDialog').close();render();toast('Isian dihapus.');}
   async function exportOrders(codes=selectedOrders()){
     if(!codes.length)return toast('Checklist dulu form yang ingin dicetak.');
     saveDuty();const date=$('#serviceDate').value,duty=currentDuty();
     const prepared=codes.map(({code,type})=>{const saved=state.data.records[`${date}|${state.shift}|${type}|${code}`],blankSteps=[{train_code:code,movement:blankMovement(code)},{train_code:codePair(code),movement:blankMovement(codePair(code))}],fresh=saved?.input?currentSteps(code,type,saved.input):null,steps=fresh||[saved?.steps?.[0]||blankSteps[0],saved?.steps?.[1]||blankSteps[1]];return {...(saved||{}),date,shift:state.shift,type,code,steps,service_day:currentServiceDay(),service_date:date,start_time:duty.startTime||'',end_time:duty.endTime||'',staff:staff()};});
-    try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(prepared),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=prepared.length===1?`Form_Langsir_${prepared[0].code}_${date}.xlsx`:`Form_Langsir_${prepared.length}_Terpilih_${date}_${state.shift}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${prepared.length} form terpilih dibuat menjadi ${Math.ceil(prepared.length/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
+    try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(prepared),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=prepared.length===1?`Form_Langsir_${prepared[0].code}_${date}.xlsx`:`Form_Langsir_${prepared.length}_Terpilih_${date}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${prepared.length} form terpilih dibuat menjadi ${Math.ceil(prepared.length/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
   }
-  function clearShift(){const prefix=`${$('#serviceDate').value}|${state.shift}|`,count=Object.keys(state.data.records).filter(k=>k.startsWith(prefix)).length;if(!count)return toast('Belum ada isian pada dinas ini.');if(!confirm(`Hapus ${count} isian pada dinas ${state.shift.toLowerCase()}?`))return;for(const key of Object.keys(state.data.records))if(key.startsWith(prefix))delete state.data.records[key];saveData();render();toast('Isian dinas dikosongkan.');}
+  function clearShift(){const prefix=`${$('#serviceDate').value}|${state.shift}|`,count=Object.keys(state.data.records).filter(k=>k.startsWith(prefix)).length;if(!count)return toast('Belum ada isian pada tanggal ini.');if(!confirm(`Hapus ${count} isian pada tanggal ${$('#serviceDate').value}?`))return;for(const key of Object.keys(state.data.records))if(key.startsWith(prefix))delete state.data.records[key];saveData();render();toast('Isian tanggal ini dikosongkan.');}
   let toastTimer;function toast(message){clearTimeout(toastTimer);const el=$('#toast');el.textContent=message;el.className='toast';el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,3500);}
 
   $('#serviceDate').value=localDate();
-  $$('.shift-option').forEach(b=>b.onclick=()=>selectShift(b.dataset.shift));
-  $('#back').onclick=()=>{$('#workspace').hidden=true;$('#home').hidden=false;};
-  $$('.type-tabs button').forEach(b=>b.onclick=()=>{state.type=b.dataset.type;render();});
+  const hourOpts=(max,min=0)=>Array.from({length:max-min+1},(_,i)=>i+min).map(n=>`<option value="${n}">${String(n).padStart(2,'0')}:00</option>`).join('');
+  $('#hourFrom').innerHTML=hourOpts(23);$('#hourTo').innerHTML=hourOpts(24,1);
+  const setHours=(f,t)=>{state.hourFrom=f;state.hourTo=t;$('#hourFrom').value=f;$('#hourTo').value=t;render();};
+  $('#hourFrom').onchange=$('#hourTo').onchange=()=>setHours(+$('#hourFrom').value,+$('#hourTo').value);
+  $$('[data-preset]').forEach(b=>b.onclick=()=>{const [f,t]=b.dataset.preset.split(',').map(Number);setHours(f,t);});
+  $$('.type-tabs button').forEach(b=>b.onclick=()=>{state.view=b.dataset.view;render();});
   $('#trainList').onchange=e=>{const input=e.target.closest('[data-select-code]');if(!input)return;const key=selectionKey(input.dataset.selectType,input.dataset.selectCode);if(input.checked)state.selected.add(key);else state.selected.delete(key);render();};
-  $('#trainList').onclick=e=>{const b=e.target.closest('[data-code]');if(b)openRoute(b.dataset.code);};
+  $('#trainList').onclick=e=>{const b=e.target.closest('[data-code]');if(b)openRoute(b.dataset.code,b.dataset.type);};
   $('#routeForm').onsubmit=e=>{e.preventDefault();saveRoute();};
   $$('[data-close]').forEach(b=>b.onclick=()=>$('#routeDialog').close());
   $('#deleteRoute').onclick=deleteRoute;$('#clearShift').onclick=clearShift;
-  $('#selectAllShift').onchange=e=>{state.selected.clear();if(e.target.checked)for(const {code,type} of allShiftOrders())state.selected.add(selectionKey(type,code));render();};
+  $('#selectAllShift').onchange=e=>{for(const {code,type} of visibleOrders()){const key=selectionKey(type,code);if(e.target.checked)state.selected.add(key);else state.selected.delete(key);}render();};
   $('#clearSelection').onclick=()=>{state.selected.clear();render();};
   $('#downloadExcel').onclick=$('#downloadExcelBottom').onclick=()=>exportOrders();
   $('#serviceDate').onchange=()=>{loadDuty();render();};
   $('#serviceDay').onchange=()=>{syncDayControl();saveDuty();};
   $$('#startTime,#endTime,#staffSchowing,#staffPlr,#staffMas,#staffPap').forEach(el=>el.onchange=saveDuty);
+  setHours(0,24);loadDuty();
 })();

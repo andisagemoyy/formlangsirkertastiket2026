@@ -1,4 +1,4 @@
-FORM LANGSIR JAKK — VERSI HTML SEDERHANA
+FORM LANGSIR JAKK — GAPEKA 2026 (berlaku mulai 1 Desember 2026)
 
 CARA MEMBUKA
 1. Ekstrak ZIP sampai semua file berada dalam satu folder.
@@ -6,10 +6,14 @@ CARA MEMBUKA
 3. Website dapat digunakan tanpa XAMPP, PHP, MySQL, login, atau internet.
 
 CARA MENGGUNAKAN
-1. Pilih DINAS MALAM, SIANG, atau PAGI.
+1. Semua KA tampil dalam satu daftar, urut jam 00:00 sampai 24:00.
+   R memakai jam datang di JAKK; L memakai jam dinas lok.
+   Gunakan "Dari jam" dan "Sampai jam" atau tombol 00–06, 06–12, 12–18,
+   18–24 untuk memfilter. Rentang yang melewati tengah malam (mis. 22–02)
+   juga bisa. Tab Semua / R / L memilih jenis yang ditampilkan.
 2. Pastikan hari dan tanggal dinas sudah benar. Tanggal otomatis memakai tanggal
    hari ini. Hari otomatis mengikuti tanggal, tetapi dapat dipilih manual.
-3. Pilih R untuk Langsir Rangkaian atau L untuk Lok Dinas.
+3. Setiap baris diberi label R (Langsir Rangkaian) atau L (Lok Dinas).
 4. Klik "Isi jalur" pada nomor KA/lok.
 5. Untuk Rangkaian (R):
    - Pilih jalur asal JAKK: VII, VIII, atau IX.
@@ -31,8 +35,8 @@ CARA MENGGUNAKAN
 8. Pilihan jalur boleh dikosongkan. Klik Simpan bila ingin menyimpan pilihan.
 9. Centang nomor KA/lok yang ingin dicetak. Checklist tetap tersimpan saat
    berpindah antara tab R dan L, sehingga pilihan keduanya dapat digabung.
-10. Untuk seluruh dinasan, centang "Checklist semua dinasan". Tombol ini memilih
-    seluruh R dan L pada dinas yang aktif.
+10. "Checklist semua yang tampil" memilih semua KA sesuai filter jam dan tab
+    yang aktif. Checklist tetap tersimpan saat filter diganti.
 11. Klik "Cetak Form Terpilih". Excel hanya memuat form yang dicentang, termasuk
     form yang jalurnya belum diisi.
 
@@ -42,19 +46,19 @@ menjadi L, sedangkan pasangan L Lok Dinas menjadi R. Posisi awal, posisi akhir,
 sinyal, dan wesel dikosongkan. Kolom perintah tetap menampilkan pola kalimat
 "NOMOR KA LANGSIR DARI JALUR     KE JALUR DAO" seperti contoh.
 
-DATA DINAS
-- Malam: 13 Rangkaian dan 10 Lok Dinas.
-- Siang: 2 Rangkaian dan 2 Lok Dinas.
-- Pagi: 8 Rangkaian dan 2 Lok Dinas.
+DATA KA GAPEKA 2026
+- 26 Langsir Rangkaian (R) dan 26 Lok Dinas (L), sumber: Jadwal KA Stasiun
+  Jakarta Kota GAPEKA 2026. Daftar ada di window.KA_LIST dalam database.js.
+- Database sinyal dan wesel (LANGSIR_DB) tidak berubah dari versi sebelumnya.
 
 PENYIMPANAN
 Isian disimpan otomatis di localStorage browser pada komputer yang dipakai.
 Menutup halaman tidak menghapus data. Menghapus data browser, mengganti browser,
 atau membuka dari komputer lain tidak membawa riwayat tersebut.
 
-TOMBOL KOSONGKAN DINAS
-Tombol ini menghapus seluruh isian R dan L pada tanggal serta dinas yang sedang
-dibuka. Daftar form dinas tetap tersedia dan dapat diekspor dalam keadaan kosong.
+TOMBOL KOSONGKAN TANGGAL INI
+Tombol ini menghapus seluruh isian R dan L pada tanggal yang sedang dibuka.
+Daftar KA tetap tersedia dan dapat diekspor dalam keadaan kosong.
 
 FORMAT EXCEL
 File dibuat sebagai XLSX standar (Microsoft Excel 2007 atau lebih baru, termasuk
@@ -87,7 +91,7 @@ PENGATURAN PRINTER
 
 Nomor order tiga digit sengaja dikosongkan. Excel hanya menampilkan format
 "NOMOR :       /BULAN/JAKK/TAHUN" agar nomor dapat ditulis manual dengan bolpoin.
-Data petugas dan jam berlaku untuk dinas yang sedang dipilih, lalu dicantumkan
+Data petugas dan jam berlaku untuk tanggal yang sedang dipilih, lalu dicantumkan
 otomatis pada semua form. Kolom yang tidak diisi tetap kosong.
 Hari dicetak bersama tanggal pada setiap form. Pilihan "Otomatis" menghitung
 nama hari Indonesia dari tanggal dinas; pilihan manual mempertahankan hari yang
