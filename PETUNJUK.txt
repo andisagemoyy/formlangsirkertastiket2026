@@ -86,8 +86,8 @@ PENGATURAN PRINTER
 - Jangan memilih Fit Sheet on One Page karena seluruh dinasan dapat mengecil.
 - Untuk printer continuous form/dot matrix, samakan panjang kertas pada driver
   printer menjadi Letter 11 inci.
-- Dalam Excel 2016, jumlah halaman normalnya: Siang 2 lembar, Pagi 5 lembar,
-  dan Malam 12 lembar. Jika lebih, periksa lagi Paper Size pada driver printer.
+- Jumlah halaman normal = jumlah form dicentang dibagi 2 (dibulatkan ke atas).
+  Jika lebih, periksa lagi Paper Size pada driver printer.
 
 Nomor order tiga digit sengaja dikosongkan. Excel hanya menampilkan format
 "NOMOR :       /BULAN/JAKK/TAHUN" agar nomor dapat ditulis manual dengan bolpoin.
