@@ -58,9 +58,44 @@
     return source.replace(/(&apos;Form Langsir&apos;!\$B\$1:\$F\$)\d+/,(_,prefix)=>`${prefix}${count*26}`);
   }
 
+  /* Tulisan jalur (Posisi Awal / Posisi Akhir) dicetak besar, tebal, dan di tengah sel. */
+  const TRACK_FONT_SIZE=20;
+  const trackText=value=>String(value||'').replace(/^(JAKK|DAO) /,'$1\n');
+
+  function cellStyle(sheet,cell){
+    const tag=sheet.match(new RegExp(`<c\\s+[^>]*\\br="${cell}"[^>]*>`));
+    return Number(tag?.[0].match(/\bs="(\d+)"/)?.[1]||0);
+  }
+  function setCellStyle(sheet,cell,style){
+    return sheet.replace(new RegExp(`<c\\s+([^>]*\\br="${cell}"[^>]*?)(\\s*\\/?>)`),(_,attrs,end)=>`<c ${attrs.replace(/\s*\bs="\d+"/,'')} s="${style}"${end}`);
+  }
+  function addTrackStyle(styles,baseStyle){
+    let fontId=-1;
+    styles=styles.replace(/<fonts\b([^>]*)>([\s\S]*?)<\/fonts>/,(_,attrs,body)=>{
+      const fonts=body.match(/<font\b[\s\S]*?<\/font>|<font\s*\/>/g)||[];
+      fontId=fonts.length;
+      const font=`<font><b val="true"/><sz val="${TRACK_FONT_SIZE}"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font>`;
+      return `<fonts${attrs.replace(/\s*\bcount="\d+"/,'')} count="${fonts.length+1}">${body}${font}</fonts>`;
+    });
+    let styleId=-1;
+    styles=styles.replace(/<cellXfs\b([^>]*)>([\s\S]*?)<\/cellXfs>/,(_,attrs,body)=>{
+      const xfs=body.match(/<xf\b[^>]*\/>|<xf\b[^>]*>[\s\S]*?<\/xf>/g)||[];
+      styleId=xfs.length;
+      const base=xfs[baseStyle]||xfs[0]||'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>';
+      const align='<alignment horizontal="center" vertical="center" wrapText="true"/>';
+      let xf=base.replace(/\bfontId="\d+"/,`fontId="${fontId}"`).replace(/\s*\bapplyFont="[^"]*"/,'').replace(/\s*\bapplyAlignment="[^"]*"/,'');
+      xf=xf.replace(/^<xf\b/,'<xf applyFont="true" applyAlignment="true"');
+      xf=/\/>$/.test(xf)&&!/<\/xf>$/.test(xf)?xf.replace(/\s*\/>$/,`>${align}</xf>`):xf.replace(/<alignment\b[^>]*\/>/,'').replace(/^(<xf\b[^>]*>)/,`$1${align}`);
+      return `<cellXfs${attrs.replace(/\s*\bcount="\d+"/,'')} count="${xfs.length+1}">${body}${xf}</cellXfs>`;
+    });
+    if(fontId<0||styleId<0)throw new Error('Gaya template Excel tidak dikenali.');
+    return {styles,styleId};
+  }
+
   class XlsxTemplate {
     constructor(templates){this.templates=templates||{};}
     formStart(index){return index===0?0:26*index+1;}
+    trackCells(index){const o=this.formStart(index);return [7,13].flatMap(row=>[address(row+o,3),address(row+o,4)]);}
     fields(order,index){
       const values=new Map(),offset=this.formStart(index),set=(row,col,value)=>values.set(address(row+offset,col),value);
       let suffix='';
@@ -77,7 +112,7 @@
       set(3,3,': '+date);set(4,3,': '+(order?.start_time||''));set(5,3,': '+(order?.end_time||''));
       [7,13].forEach((row,i)=>{
         const step=order?.steps?.[i]||{};
-        set(row,2,step.train_code||'');set(row,3,step.from_track||'');set(row,4,step.to_track||'');set(row,5,step.movement||'');
+        set(row,2,step.train_code||'');set(row,3,trackText(step.from_track));set(row,4,trackText(step.to_track));set(row,5,step.movement||'');
         set(row,6,'Melalui sinyal langsir :'+(Object.keys(step).length?'\n'+(step.signals||''):'')+'\nwesel : '+(step.switches||''));
       });
       const columns={'SCHOWING':2,'PLR':3,'MAS':5,'PAP/PPKA':6};
@@ -98,6 +133,12 @@
       if(!sheetFile)throw new Error('Worksheet template tidak ditemukan.');
       let sheet=trimSheet(await sheetFile.async('string'),orders.length);
       orders.forEach((order,index)=>{for(const [cell,value] of this.fields(order,index))sheet=replaceCell(sheet,cell,value);});
+      const stylesFile=archive.file('xl/styles.xml');
+      if(stylesFile){
+        const {styles,styleId}=addTrackStyle(await stylesFile.async('string'),cellStyle(sheet,'C7'));
+        archive.file('xl/styles.xml',styles);
+        orders.forEach((_,index)=>{for(const cell of this.trackCells(index))sheet=setCellStyle(sheet,cell,styleId);});
+      }
       archive.file('xl/worksheets/sheet1.xml',sheet);
       const drawingFile=archive.file('xl/drawings/drawing1.xml');
       if(drawingFile)archive.file('xl/drawings/drawing1.xml',trimDrawing(await drawingFile.async('string'),orders.length));
