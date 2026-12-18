@@ -54,6 +54,26 @@
     });
   }
 
+  /* Logo form ke-3 dan ke-4 di template merentang dua baris sehingga turun
+   * menimpa "Hari/Tanggal". Samakan ukuran dan letaknya dengan logo form 1. */
+  function normalizeDrawing(source){
+    const anchor=/<xdr:(oneCellAnchor|twoCellAnchor)\b[\s\S]*?<\/xdr:\1>/g;
+    const rowOf=block=>Number(block.match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)?.[1]||0);
+    const reference=(source.match(anchor)||[]).filter(block=>rowOf(block)===0);
+    if(!reference.length)return source;
+    const counter=new Map();
+    return source.replace(anchor,block=>{
+      const row=rowOf(block),k=counter.get(row)||0;counter.set(row,k+1);
+      const ref=reference[k%reference.length];
+      const shift=part=>(ref.match(new RegExp(`<xdr:${part}>[\\s\\S]*?<\\/xdr:${part}>`))?.[0]||'').replace(/<xdr:row>(\d+)<\/xdr:row>/,(_,r)=>`<xdr:row>${Number(r)+row}</xdr:row>`);
+      for(const part of ['from','to']){
+        const replacement=shift(part);
+        if(replacement)block=block.replace(new RegExp(`<xdr:${part}>[\\s\\S]*?<\\/xdr:${part}>`),replacement);
+      }
+      return block;
+    });
+  }
+
   function trimWorkbook(source,count){
     return source.replace(/(&apos;Form Langsir&apos;!\$B\$1:\$F\$)\d+/,(_,prefix)=>`${prefix}${count*26}`);
   }
@@ -68,12 +88,7 @@
   /* Baris judul tabel ("Rangkaian / No Kereta / No Gerbong" dst.) di sebagian
    * form template terlalu pendek (12,75) sehingga tulisannya terpotong.
    * Samakan dengan tinggi baris judul form lain. */
-  function fixHeaderRow(sheet,row){
-    return sheet.replace(new RegExp(`<row\\s+([^>]*\\br="${row}"[^>]*?)(\\s*\\/?>)`),(_,attrs,end)=>{
-      attrs=attrs.replace(/\s*\bht="[^"]*"/,'').replace(/\s*\bcustomHeight="[^"]*"/,'');
-      return `<row ${attrs} ht="${HEADER_ROW_HEIGHT}" customHeight="true"${end}`;
-    });
-  }
+  function fixHeaderRow(sheet,row){return setRowHeight(sheet,row,HEADER_ROW_HEIGHT);}
 
   function cellStyle(sheet,cell){
     const tag=sheet.match(new RegExp(`<c\\s+[^>]*\\br="${cell}"[^>]*>`));
@@ -82,6 +97,27 @@
   function setCellStyle(sheet,cell,style){
     return sheet.replace(new RegExp(`<c\\s+([^>]*\\br="${cell}"[^>]*?)(\\s*\\/?>)`),(_,attrs,end)=>`<c ${attrs.replace(/\s*\bs="\d+"/,'')} s="${style}"${end}`);
   }
+  /* Mulai lembar ke-2 (form ke-3 dst.) tinggi baris template lebih pendek dari
+   * lembar pertama, sehingga form terlihat rapat dan logo menimpa tulisan.
+   * Salin tinggi baris lembar pertama: form ganjil mengikuti form 1, form genap
+   * mengikuti form 2, baris jeda antarform mengikuti baris 26/27. */
+  function setRowHeight(sheet,row,height){
+    if(height==null)return sheet;
+    return sheet.replace(new RegExp(`<row\\s+([^>]*\\br="${row}"[^>]*?)(\\s*\\/?>)`),(_,attrs,end)=>{
+      attrs=attrs.replace(/\s*\bht="[^"]*"/,'').replace(/\s*\bcustomHeight="[^"]*"/,'');
+      return `<row ${attrs} ht="${height}" customHeight="true"${end}`;
+    });
+  }
+  function normalizeRowHeights(sheet,count,formStart){
+    const heights=new Map([...sheet.matchAll(/<row\s+[^>]*>/g)].map(([tag])=>[Number(tag.match(/\br="(\d+)"/)?.[1]),tag.match(/\bht="([\d.]+)"/)?.[1]]));
+    for(let index=2;index<count;index++){
+      const start=formStart(index),model=formStart(index%2);
+      sheet=setRowHeight(sheet,start,heights.get(index%2===0?26:27));
+      for(let r=1;r<=25;r++)sheet=setRowHeight(sheet,start+r,heights.get(model+r));
+    }
+    return sheet;
+  }
+
   function addBigStyle(styles,baseStyle,size){
     let fontId=-1;
     styles=styles.replace(/<fonts\b([^>]*)>([\s\S]*?)<\/fonts>/,(_,attrs,body)=>{
@@ -157,10 +193,11 @@
           for(const cell of this.codeCells(index))sheet=setCellStyle(sheet,cell,code.styleId);
         });
       }
+      sheet=normalizeRowHeights(sheet,orders.length,index=>this.formStart(index));
       orders.forEach((_,index)=>{sheet=fixHeaderRow(sheet,6+this.formStart(index));});
       archive.file('xl/worksheets/sheet1.xml',sheet);
       const drawingFile=archive.file('xl/drawings/drawing1.xml');
-      if(drawingFile)archive.file('xl/drawings/drawing1.xml',trimDrawing(await drawingFile.async('string'),orders.length));
+      if(drawingFile)archive.file('xl/drawings/drawing1.xml',normalizeDrawing(trimDrawing(await drawingFile.async('string'),orders.length)));
       const workbookFile=archive.file('xl/workbook.xml');
       if(workbookFile)archive.file('xl/workbook.xml',trimWorkbook(await workbookFile.async('string'),orders.length));
       return archive.generateAsync({type:'uint8array',compression:'DEFLATE',compressionOptions:{level:6},platform:'DOS'});
