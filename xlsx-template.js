@@ -58,9 +58,22 @@
     return source.replace(/(&apos;Form Langsir&apos;!\$B\$1:\$F\$)\d+/,(_,prefix)=>`${prefix}${count*26}`);
   }
 
-  /* Tulisan jalur (Posisi Awal / Posisi Akhir) dicetak besar, tebal, dan di tengah sel. */
-  const TRACK_FONT_SIZE=20;
+  /*
+   * Tulisan jalur (Posisi Awal / Posisi Akhir) dan nomor kereta (R/L)
+   * dicetak besar, tebal, dan di tengah sel. Kolom lain tidak diubah.
+   */
+  const TRACK_FONT_SIZE=20,CODE_FONT_SIZE=22,HEADER_ROW_HEIGHT=30;
   const trackText=value=>String(value||'').replace(/^(JAKK|DAO) /,'$1\n');
+
+  /* Baris judul tabel ("Rangkaian / No Kereta / No Gerbong" dst.) di sebagian
+   * form template terlalu pendek (12,75) sehingga tulisannya terpotong.
+   * Samakan dengan tinggi baris judul form lain. */
+  function fixHeaderRow(sheet,row){
+    return sheet.replace(new RegExp(`<row\\s+([^>]*\\br="${row}"[^>]*?)(\\s*\\/?>)`),(_,attrs,end)=>{
+      attrs=attrs.replace(/\s*\bht="[^"]*"/,'').replace(/\s*\bcustomHeight="[^"]*"/,'');
+      return `<row ${attrs} ht="${HEADER_ROW_HEIGHT}" customHeight="true"${end}`;
+    });
+  }
 
   function cellStyle(sheet,cell){
     const tag=sheet.match(new RegExp(`<c\\s+[^>]*\\br="${cell}"[^>]*>`));
@@ -69,12 +82,12 @@
   function setCellStyle(sheet,cell,style){
     return sheet.replace(new RegExp(`<c\\s+([^>]*\\br="${cell}"[^>]*?)(\\s*\\/?>)`),(_,attrs,end)=>`<c ${attrs.replace(/\s*\bs="\d+"/,'')} s="${style}"${end}`);
   }
-  function addTrackStyle(styles,baseStyle){
+  function addBigStyle(styles,baseStyle,size){
     let fontId=-1;
     styles=styles.replace(/<fonts\b([^>]*)>([\s\S]*?)<\/fonts>/,(_,attrs,body)=>{
       const fonts=body.match(/<font\b[\s\S]*?<\/font>|<font\s*\/>/g)||[];
       fontId=fonts.length;
-      const font=`<font><b val="true"/><sz val="${TRACK_FONT_SIZE}"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font>`;
+      const font=`<font><b val="true"/><sz val="${size}"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font>`;
       return `<fonts${attrs.replace(/\s*\bcount="\d+"/,'')} count="${fonts.length+1}">${body}${font}</fonts>`;
     });
     let styleId=-1;
@@ -96,6 +109,7 @@
     constructor(templates){this.templates=templates||{};}
     formStart(index){return index===0?0:26*index+1;}
     trackCells(index){const o=this.formStart(index);return [7,13].flatMap(row=>[address(row+o,3),address(row+o,4)]);}
+    codeCells(index){const o=this.formStart(index);return [7,13].map(row=>address(row+o,2));}
     fields(order,index){
       const values=new Map(),offset=this.formStart(index),set=(row,col,value)=>values.set(address(row+offset,col),value);
       let suffix='';
@@ -135,10 +149,15 @@
       orders.forEach((order,index)=>{for(const [cell,value] of this.fields(order,index))sheet=replaceCell(sheet,cell,value);});
       const stylesFile=archive.file('xl/styles.xml');
       if(stylesFile){
-        const {styles,styleId}=addTrackStyle(await stylesFile.async('string'),cellStyle(sheet,'C7'));
-        archive.file('xl/styles.xml',styles);
-        orders.forEach((_,index)=>{for(const cell of this.trackCells(index))sheet=setCellStyle(sheet,cell,styleId);});
+        const track=addBigStyle(await stylesFile.async('string'),cellStyle(sheet,'C7'),TRACK_FONT_SIZE);
+        const code=addBigStyle(track.styles,cellStyle(sheet,'B7'),CODE_FONT_SIZE);
+        archive.file('xl/styles.xml',code.styles);
+        orders.forEach((_,index)=>{
+          for(const cell of this.trackCells(index))sheet=setCellStyle(sheet,cell,track.styleId);
+          for(const cell of this.codeCells(index))sheet=setCellStyle(sheet,cell,code.styleId);
+        });
       }
+      orders.forEach((_,index)=>{sheet=fixHeaderRow(sheet,6+this.formStart(index));});
       archive.file('xl/worksheets/sheet1.xml',sheet);
       const drawingFile=archive.file('xl/drawings/drawing1.xml');
       if(drawingFile)archive.file('xl/drawings/drawing1.xml',trimDrawing(await drawingFile.async('string'),orders.length));
