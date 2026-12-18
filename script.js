@@ -67,6 +67,7 @@
   function saveDuty(){state.data.duty[dutyKey()]={serviceDay:$('#serviceDay').value,startTime:$('#startTime').value,endTime:$('#endTime').value,staffSchowing:$('#staffSchowing').value,staffPlr:$('#staffPlr').value,staffMas:$('#staffMas').value,staffPap:$('#staffPap').value};saveData();}
   function describe(record){
     if(!record)return 'Jalur belum diisi — tetap masuk Excel';
+    if(record.input?.mode==='bagasi')return 'Langsir 1 kereta bagasi<br>'+record.steps.map((s,i)=>`${i+1}. ${s.train_code}: ${s.from_track||'Jalur kosong'} → ${s.to_track||'Jalur kosong'}`).join('<br>');
     if(record.type==='L'&&record.input)return `1. JAKK VII → ${record.input.entry||'DAO kosong'}, gandeng ${record.input.coupling||'DAO kosong'}<br>2. ${record.input.coupling||'DAO kosong'} → ${record.input.return||'JAKK kosong'}`;
     return record.steps.map((s,i)=>`${i+1}. ${s.from_track||'Jalur kosong'} → ${s.to_track||'Jalur kosong'}`).join('<br>');
   }
@@ -149,30 +150,84 @@
       {train_code:codePair(code),route_id:route2?.id||'',from_track:route2?coupling:'',to_track:route2?to:'',via:'',signals:route2?.signals.join(', ')||'',switches:route2?.switches.join(', ')||'',movement:movement2,verified:!!route2?.verified}
     ];
   }
-  function currentSteps(code,type,input){return type==='R'?stepsForR(code,input):stepsForL(code,input);}
+  /* Opsi langsir 1 kereta bagasi (lihat LANGSIR_DB.bagasi di database.js). */
+  const BAG=DB.bagasi||{trains:[]};
+  const isBagasiTrain=code=>(BAG.trains||[]).includes(code);
+  const bagasiOrigin=()=>label(BAG.origin||'jakk-ix');
+  const bagasiStorage=()=>`DAO ${BAG.storageTrack||'11A'}`;
+  function stepsForBagasi(code,input={}){
+    const from=bagasiOrigin(),dao=input.dao||'',to=input.return||'',storage=bagasiStorage(),store=shortTrack(storage),pair=codePair(code);
+    const route1=directRoute(from,dao),daoW=dao?(DB.daoWestSwitches['dao-'+shortTrack(dao)]||[]):[];
+    const toSig=BAG.toStorage?.signals||[],backSig=BAG.fromStorage?.signals||[],backW=BAG.fromStorage?.switches||[];
+    return [
+      {train_code:code,route_id:route1?.id||'',from_track:route1?from:'',to_track:route1?dao:'',via:'',signals:route1?.signals.join(', ')||'',switches:route1?.switches.join(', ')||'',
+        movement:route1?`${code} LANGSIR DARI JALUR ${shortTrack(from)} KE JALUR ${shortTrack(dao)} DAO.`:`${code} LANGSIR DARI JALUR ${shortTrack(from)} KE JALUR    DAO.`,verified:!!route1?.verified},
+      {train_code:'1 BAGASI',route_id:'',from_track:dao,to_track:dao?storage:'',via:'',signals:dao?toSig.join(', '):'',switches:reverse(daoW).join(', '),
+        movement:`LANGSIR 1 KERETA BAGASI DARI JALUR ${dao?shortTrack(dao):'   '} DAO KE JALUR ${store} DAO.`,verified:!!dao},
+      {train_code:pair,route_id:'',from_track:to?storage:'',to_track:to,via:'',signals:to?backSig.join(', '):'',switches:to?backW.join(', '):'',
+        movement:`${pair} LANGSIR DARI JALUR ${store} DAO KE JALUR ${to?shortTrack(to):'   '}.`,verified:!!to&&backSig.length>0}
+    ];
+  }
+  function currentSteps(code,type,input){return type==='R'?(input?.mode==='bagasi'?stepsForBagasi(code,input):stepsForR(code,input)):stepsForL(code,input);}
+  function bagasiStagesHtml(code){
+    const pair=codePair(code),storage=bagasiStorage();
+    return [
+      `<div class="stage-head"><b>Pergerakan 1 · ${esc(code)}</b><small>Rangkaian masuk DAO</small></div><div class="stage-grid"><label>Dari jalur<span class="auto-field">${esc(bagasiOrigin())}</span></label><label>Ke jalur DAO<select class="r-dao">${options(daoLabels(),'','Pilih jalur DAO')}</select></label></div><div class="stage-result"></div>`,
+      `<div class="stage-head"><b>Pergerakan 2 · 1 BAGASI</b><small>1 kereta bagasi ke jalur ${esc(shortTrack(storage))}</small></div><div class="stage-grid"><label>Dari jalur DAO<span class="auto-field b-auto-dao">Otomatis dari gerakan 1</span></label><label>Ke jalur<span class="auto-field">${esc(storage)}</span></label></div><div class="stage-result"></div>`,
+      `<div class="stage-head"><b>Pergerakan 3 · ${esc(pair)}</b><small>Dari jalur ${esc(shortTrack(storage))} ke emplasemen JAKK</small></div><div class="stage-grid"><label>Dari jalur<span class="auto-field">${esc(storage)}</span></label><label>Ke jalur<select class="r-return">${options(serviceLabels(),'','Pilih VII, VIII, atau IX')}</select></label></div><div class="stage-result"></div>`
+    ];
+  }
+  function stepResult(step,ready){
+    if(!ready)return 'Jalur belum lengkap. Form tetap masuk Excel; bagian yang belum diisi akan dikosongkan.';
+    const missing=!step.signals&&!step.switches;
+    return `<b>Sinyal:</b> ${esc(step.signals||'—')}<br><b>Wesel:</b> ${esc(step.switches||'—')}<br><b>Perintah:</b> ${esc(step.movement)}${missing?'<span class="source-warning">Sinyal dan wesel belum ada di database: kolom keterangan dicetak kosong untuk diisi tangan.</span>':step.verified?'':'<span class="source-warning">Status sumber: belum terverifikasi</span>'}`;
+  }
+  function updateBagasiPreview(){
+    const code=$('#recordKey').value,dao=$('.r-dao').value,to=$('.r-return').value,steps=stepsForBagasi(code,{dao,return:to});
+    $('.b-auto-dao').textContent=dao||'Otomatis dari gerakan 1';
+    const ready=[!!steps[0].route_id,!!dao,!!to];
+    ['#stage1','#stage2','#stage3'].forEach((id,i)=>{const el=$('.stage-result',$(id));el.classList.toggle('ready',ready[i]);el.innerHTML=stepResult(steps[i],ready[i]);});
+  }
+  function renderRStages(code,mode,values){
+    const bagasi=mode==='bagasi';
+    if(bagasi){
+      $('#routeHelp').textContent=`Langsir 1 kereta bagasi, tiga gerakan: ${code} dari ${bagasiOrigin()} ke DAO, 1 bagasi ke ${bagasiStorage()}, lalu ${codePair(code)} kembali ke JAKK.`;
+      const [s1,s2,s3]=bagasiStagesHtml(code);$('#stage1').innerHTML=s1;$('#stage2').innerHTML=s2;$('#stage3').innerHTML=s3;
+    }else{
+      $('#routeHelp').textContent='Otomatis dua gerakan: R masuk DAO, lalu L kembali dari jalur DAO yang sama.';
+      $('#stage1').innerHTML=rStage1Html(code);$('#stage2').innerHTML=rStage2Html(codePair(code));$('#stage3').innerHTML='';
+      $('.r-from').value=values.from||'';
+    }
+    $('#stage2').hidden=false;$('#stage3').hidden=!bagasi;
+    $('.r-dao').value=values.dao||'';$('.r-return').value=values.return||'';
+    const update=bagasi?updateBagasiPreview:updateRPreview;
+    $$('#stage1 select,#stage2 select,#stage3 select').forEach(select=>select.onchange=update);update();
+  }
   function openRoute(code,type){
     state.formType=type;state.editing=recordKey(code,type);const record=state.data.records[state.editing];$('#recordKey').value=code;$('#dialogTitle').textContent=code;$('#deleteRoute').hidden=!record;
+    const canBagasi=type==='R'&&isBagasiTrain(code);
+    $('#modeChoice').hidden=!canBagasi;$('#routeMode').value=canBagasi&&record?.input?.mode==='bagasi'?'bagasi':'';
     if(state.formType==='R'){
-      $('#routeHelp').textContent='Otomatis dua gerakan: R masuk DAO, lalu L kembali dari jalur DAO yang sama.';
-      $('#stage1').innerHTML=rStage1Html(code);$('#stage2').innerHTML=rStage2Html(codePair(code));$('#stage2').hidden=false;
-      $('.r-from').value=record?.input?.from||record?.steps?.[0]?.from_track||'';
-      $('.r-dao').value=record?.input?.dao||record?.steps?.[0]?.to_track||'';
-      $('.r-return').value=record?.input?.return||record?.steps?.[1]?.to_track||'';
-      $$('#routeDialog select').forEach(select=>select.onchange=updateRPreview);updateRPreview();
+      const values={from:record?.input?.from||record?.steps?.[0]?.from_track||'',dao:record?.input?.dao||record?.steps?.[0]?.to_track||'',return:record?.input?.return||record?.steps?.[record?.steps?.length===3?2:1]?.to_track||''};
+      renderRStages(code,$('#routeMode').value,values);
+      $('#routeMode').onchange=()=>{const keep={from:$('.r-from')?.value||'',dao:$('.r-dao').value,return:$('.r-return').value};renderRStages(code,$('#routeMode').value,keep);};
     }else{
+      $('#stage3').hidden=true;$('#stage3').innerHTML='';
       $('#routeHelp').textContent='Otomatis dua gerakan: L dari jalur VII masuk dan gandeng di DAO, lalu berubah menjadi R untuk kembali ke JAKK.';
       $('#stage1').innerHTML=lStageHtml(code);$('#stage2').innerHTML=lStage2Html(codePair(code));$('#stage2').hidden=false;
       $('.l-entry').value=record?.input?.entry||record?.steps?.[0]?.to_track||'';
       $('.l-coupling').value=record?.input?.coupling||record?.steps?.[0]?.to_track||'';
       $('.l-return').value=record?.input?.return||record?.steps?.[1]?.to_track||'';
-      $$('#routeDialog select').forEach(select=>select.onchange=updateLPreview);updateLPreview();
+      $$('#stage1 select,#stage2 select').forEach(select=>select.onchange=updateLPreview);updateLPreview();
     }
     $('#routeDialog').showModal();
   }
   function saveRoute(){
     const code=$('#recordKey').value;let input;
     if(state.formType==='R'){
-      input={kind:'R',from:$('.r-from').value,dao:$('.r-dao').value,return:$('.r-return').value};
+      input=$('#routeMode').value==='bagasi'&&isBagasiTrain(code)
+        ?{kind:'R',mode:'bagasi',from:bagasiOrigin(),dao:$('.r-dao').value,return:$('.r-return').value}
+        :{kind:'R',from:$('.r-from').value,dao:$('.r-dao').value,return:$('.r-return').value};
     }else{
       input={kind:'L',from:'JAKK VII',entry:$('.l-entry').value,coupling:$('.l-coupling').value,return:$('.l-return').value};
     }

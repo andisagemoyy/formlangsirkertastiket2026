@@ -87,6 +87,24 @@ window.LANGSIR_DB = {
     }
   },
 
+  /*
+   * OPSI LANGSIR 1 KERETA BAGASI.
+   * KA di "trains" mendapat pilihan tambahan di dialog Isi jalur. Pola 3 gerakan:
+   *   1. R (mis. R41) dari JAKK IX ke jalur x DAO  -> sinyal & wesel otomatis.
+   *   2. 1 BAGASI dari jalur x DAO ke jalur 11A DAO -> wesel DAO jalur x + sinyal toStorage.
+   *   3. L (mis. L41) dari jalur 11A DAO ke JAKK VII/VIII/IX.
+   * Sinyal dan wesel gerakan 3 belum ada datanya: isi fromStorage.signals dan
+   * fromStorage.switches bila sudah diverifikasi. Selama kosong, kolom keterangan
+   * gerakan 3 dicetak kosong untuk diisi tangan.
+   */
+  bagasi: {
+    trains: ["R41"],
+    origin: "jakk-ix",
+    storageTrack: "11A",
+    toStorage: { signals: ["L46A", "L44B"] },
+    fromStorage: { signals: [], switches: [] }
+  },
+
   /* GEOMETRI ARSIR - viewBox sama dengan gambar asli 2800 x 1155. */
   geometry: {
     jakkToDaoMouth: {

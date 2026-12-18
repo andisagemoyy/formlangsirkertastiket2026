@@ -27,3 +27,4 @@
 .dev-file{cursor:pointer;display:inline-block}
 .dev-pass{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.dev-pass input{flex:1;min-width:160px;border:1px solid #cbd5e2;border-radius:7px;padding:10px}
 @media(max-width:720px){.dev-table td:first-child{width:110px}.dev-btn{font-size:12px;padding:8px 10px}}
+.mode-choice{display:block;font-size:13px;font-weight:700;color:#48566d;margin:0 0 4px}.mode-choice select{margin-top:8px;border-color:var(--orange);font-weight:700}

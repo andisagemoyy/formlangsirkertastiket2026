@@ -144,8 +144,27 @@
   class XlsxTemplate {
     constructor(templates){this.templates=templates||{};}
     formStart(index){return index===0?0:26*index+1;}
-    trackCells(index){const o=this.formStart(index);return [7,13].flatMap(row=>[address(row+o,3),address(row+o,4)]);}
-    codeCells(index){const o=this.formStart(index);return [7,13].map(row=>address(row+o,2));}
+    /* Baris awal tiap gerakan. Form biasa: 2 gerakan (baris 7–12 dan 13–17).
+     * Form 3 gerakan (langsir 1 kereta bagasi): area yang sama dibagi menjadi
+     * baris 7–10, 11–13, dan 14–17, sehingga ukuran form tidak berubah. */
+    movementRows(order){return (order?.steps?.length||0)>=3?[7,11,14]:[7,13];}
+    trackCells(index,order){const o=this.formStart(index);return this.movementRows(order).flatMap(row=>[address(row+o,3),address(row+o,4)]);}
+    codeCells(index,order){const o=this.formStart(index);return this.movementRows(order).map(row=>address(row+o,2));}
+    splitMovementArea(sheet,index){
+      const o=this.formStart(index),cols=['B','C','D','E','F'];
+      const old=new Set(cols.flatMap(c=>[`${c}${7+o}:${c}${12+o}`,`${c}${13+o}:${c}${17+o}`]));
+      const fresh=cols.flatMap(c=>[[7,10],[11,13],[14,17]].map(([a,b])=>`<mergeCell ref="${c}${a+o}:${c}${b+o}"/>`));
+      sheet=sheet.replace(/<mergeCells\b[^>]*>([\s\S]*?)<\/mergeCells>/,(_,body)=>{
+        const kept=(body.match(/<mergeCell\b[^>]*\/>/g)||[]).filter(m=>!old.has(m.match(/\bref="([^"]+)"/)?.[1]));
+        const all=[...kept,...fresh];
+        return `<mergeCells count="${all.length}">${all.join('')}</mergeCells>`;
+      });
+      for(const col of ['E','F']){
+        const style=cellStyle(sheet,`${col}${7+o}`);
+        for(const row of [11,14])sheet=setCellStyle(sheet,`${col}${row+o}`,style);
+      }
+      return sheet;
+    }
     fields(order,index){
       const values=new Map(),offset=this.formStart(index),set=(row,col,value)=>values.set(address(row+offset,col),value);
       let suffix='';
@@ -160,7 +179,9 @@
         date=`${day}, ${p[2]} / ${p[1]} / ${p[0]}`;
       }
       set(3,3,': '+date);set(4,3,': '+(order?.start_time||''));set(5,3,': '+(order?.end_time||''));
-      [7,13].forEach((row,i)=>{
+      const rows=this.movementRows(order);
+      if(rows.length===3)for(let col=2;col<=6;col++)set(13,col,'');
+      rows.forEach((row,i)=>{
         const step=order?.steps?.[i]||{};
         set(row,2,step.train_code||'');set(row,3,trackText(step.from_track));set(row,4,trackText(step.to_track));set(row,5,step.movement||'');
         set(row,6,'Melalui sinyal langsir :'+(Object.keys(step).length?'\n'+(step.signals||''):'')+'\nwesel : '+(step.switches||''));
@@ -182,15 +203,18 @@
       const sheetFile=archive.file('xl/worksheets/sheet1.xml');
       if(!sheetFile)throw new Error('Worksheet template tidak ditemukan.');
       let sheet=trimSheet(await sheetFile.async('string'),orders.length);
-      orders.forEach((order,index)=>{for(const [cell,value] of this.fields(order,index))sheet=replaceCell(sheet,cell,value);});
+      orders.forEach((order,index)=>{
+        for(const [cell,value] of this.fields(order,index))sheet=replaceCell(sheet,cell,value);
+        if(this.movementRows(order).length===3)sheet=this.splitMovementArea(sheet,index);
+      });
       const stylesFile=archive.file('xl/styles.xml');
       if(stylesFile){
         const track=addBigStyle(await stylesFile.async('string'),cellStyle(sheet,'C7'),TRACK_FONT_SIZE);
         const code=addBigStyle(track.styles,cellStyle(sheet,'B7'),CODE_FONT_SIZE);
         archive.file('xl/styles.xml',code.styles);
-        orders.forEach((_,index)=>{
-          for(const cell of this.trackCells(index))sheet=setCellStyle(sheet,cell,track.styleId);
-          for(const cell of this.codeCells(index))sheet=setCellStyle(sheet,cell,code.styleId);
+        orders.forEach((order,index)=>{
+          for(const cell of this.trackCells(index,order))sheet=setCellStyle(sheet,cell,track.styleId);
+          for(const cell of this.codeCells(index,order))sheet=setCellStyle(sheet,cell,code.styleId);
         });
       }
       sheet=normalizeRowHeights(sheet,orders.length,index=>this.formStart(index));
