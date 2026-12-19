@@ -158,3 +158,10 @@ TAB FORM KOSONG
   Kalimat perintah, "Melalui sinyal langsir" dan "wesel" tetap tercetak.
 - Pilih jumlah form pola R (kedatangan) dan pola L (lok dinas), maksimal 23.
 - Tanggal, jam, dan petugas mengikuti isian "Data petugas dan jam".
+
+TAB LANGSIR KRL
+- KRL 2263: JAKK VII ke L144, lalu L144 ke JAKK VI.
+- KRL 2202: JAKK VI ke L144, lalu L144 ke JAKK VII.
+- Pola tetap (tidak perlu isi jalur): cukup centang lalu cetak. Kalimat perintah:
+  "2263 LANGSIR KRL DARI JALUR VII KE L144." Sinyal dan wesel diisi tangan.
+- Daftar dan pola KRL ada di database.js (KA_KRL).

@@ -230,3 +230,14 @@ window.KA_NATARU = [
   { type: "R", code: "R7005", name: "TAMBAHAN YK-GMR", relasi: "YK-GMR", time: "", dao: "-" },
   { type: "L", code: "L7006", name: "TAMBAHAN GMR-YK", relasi: "GMR-YK", time: "", jakk: "-", ket: "-" }
 ];
+
+/*
+ * LANGSIR KRL (tab "KRL"). Pola tetap, tidak perlu isi jalur.
+ * steps: [dari, ke] untuk tiap gerakan. Titik "JAKK x" dicetak "JALUR x" di kalimat perintah.
+ * Sinyal dan wesel belum ada datanya: kolom keterangan dicetak kosong untuk diisi tangan.
+ * time boleh dikosongkan (""); isi "HH:MM" bila jam langsirnya sudah ada.
+ */
+window.KA_KRL = [
+  { type: "K", code: "2263", name: "KRL", relasi: "LANGSIR KRL", time: "", steps: [["JAKK VII", "L144"], ["L144", "JAKK VI"]] },
+  { type: "K", code: "2202", name: "KRL", relasi: "LANGSIR KRL", time: "", steps: [["JAKK VI", "L144"], ["L144", "JAKK VII"]] }
+];
