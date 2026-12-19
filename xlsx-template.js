@@ -118,6 +118,23 @@
     return sheet;
   }
 
+  /* Tinggi satu lembar harus tetap di batas aman printer Epson LX-310 (sekitar
+   * 822 pt seperti template asli). Baris area gerakan yang tinggi (>= 20 pt,
+   * baris 7–17 tiap form) diperkecil ke 70% sehingga tiap lembar ±824 pt dan
+   * form bawah tidak terpotong. Baris judul, tanggal, dan petugas tidak diubah. */
+  const MOVEMENT_ROW_SCALE=0.7;
+  function compressMovementRows(sheet,count,formStart){
+    const heights=new Map([...sheet.matchAll(/<row\s+[^>]*>/g)].map(([tag])=>[Number(tag.match(/\br="(\d+)"/)?.[1]),Number(tag.match(/\bht="([\d.]+)"/)?.[1])]));
+    for(let index=0;index<count;index++){
+      const start=formStart(index);
+      for(let r=7;r<=17;r++){
+        const row=start+r,height=heights.get(row);
+        if(height>=20)sheet=setRowHeight(sheet,row,Math.round(height*MOVEMENT_ROW_SCALE*100)/100);
+      }
+    }
+    return sheet;
+  }
+
   function addBigStyle(styles,baseStyle,size){
     let fontId=-1;
     styles=styles.replace(/<fonts\b([^>]*)>([\s\S]*?)<\/fonts>/,(_,attrs,body)=>{
@@ -219,6 +236,7 @@
       }
       sheet=normalizeRowHeights(sheet,orders.length,index=>this.formStart(index));
       orders.forEach((_,index)=>{sheet=fixHeaderRow(sheet,6+this.formStart(index));});
+      sheet=compressMovementRows(sheet,orders.length,index=>this.formStart(index));
       archive.file('xl/worksheets/sheet1.xml',sheet);
       const drawingFile=archive.file('xl/drawings/drawing1.xml');
       if(drawingFile)archive.file('xl/drawings/drawing1.xml',normalizeDrawing(trimDrawing(await drawingFile.async('string'),orders.length)));
