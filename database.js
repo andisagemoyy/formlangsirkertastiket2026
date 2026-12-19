@@ -220,8 +220,8 @@ window.KA_NATARU = [
   { type: "R", code: "R75F", name: "BOROBUDUR", relasi: "LPN-GMR", time: "14:21", dao: "14:34" },
   { type: "L", code: "L76F", name: "BOROBUDUR", relasi: "GMR-LPN", time: "15:44", jakk: "16:33", ket: "LD" },
   { type: "L", code: "L80F", name: "GAJAYANA FAKULTATIF", relasi: "GMR-ML", time: "22:41", jakk: "23:35", ket: "LD" },
-  /* Batavia: jam sementara mengikuti jadwal Gambir Nataru 2025/2026 (7005 tiba GMR 07:05,
-   * 7006 berangkat GMR 09:35). Ganti dengan jam langsir JAKK bila sudah ada. */
-  { type: "R", code: "R7005", name: "BATAVIA", relasi: "SLO-GMR", time: "07:05", dao: "-" },
-  { type: "L", code: "L7006", name: "BATAVIA", relasi: "GMR-SLO", time: "09:35", jakk: "-", ket: "-" }
+  /* KA Tambahan Gambir-Yogyakarta. Jam langsir JAKK belum ada: time dikosongkan ("")
+   * sehingga tampil di bagian "JAM BELUM ADA". Isi time/dao/jakk/ket bila sudah ada. */
+  { type: "R", code: "R7005", name: "TAMBAHAN YK-GMR", relasi: "YK-GMR", time: "", dao: "-" },
+  { type: "L", code: "L7006", name: "TAMBAHAN GMR-YK", relasi: "GMR-YK", time: "", jakk: "-", ket: "-" }
 ];

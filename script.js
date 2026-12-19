@@ -2,7 +2,10 @@
   'use strict';
   const DB=window.LANGSIR_DB,STORAGE='formLangsirJakkGapeka2026V1',SHIFT='HARIAN';
   const minutes=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return h*60+m;};
-  const sortKA=list=>[...list].sort((a,b)=>minutes(a.time)-minutes(b.time)||a.type.localeCompare(b.type));
+  /* KA tanpa jam (mis. KA tambahan yang jamnya belum ada) ditaruh paling akhir. */
+  const hasTime=k=>/^\d{1,2}:\d{2}$/.test(k?.time||'');
+  const sortMinutes=k=>hasTime(k)?minutes(k.time):9999;
+  const sortKA=list=>[...list].sort((a,b)=>sortMinutes(a)-sortMinutes(b)||a.type.localeCompare(b.type));
   const KA=sortKA(window.KA_LIST);
   /* KA Nataru: daftar resmi dari database.js + KA yang ditambah sendiri di perangkat ini. */
   const NATARU_BASE=(window.KA_NATARU||[]).map(k=>({...k,nataru:true}));
@@ -55,8 +58,8 @@
   const dutyKey=()=>`${$('#serviceDate').value}|${state.shift}`;
   const recordKey=(code,type=state.formType)=>`${$('#serviceDate').value}|${state.shift}|${type}|${code}`;
   const selectionKey=(type,code)=>`${type}|${code}`;
-  const inHours=k=>{const h=Math.floor(minutes(k.time)/60),{hourFrom:f,hourTo:t}=state;if(f===t)return true;return f<t?h>=f&&h<t:h>=f||h<t;};
-  const visibleOrders=()=>{if(state.view==='KOSONG')return [];const source=state.view==='NATARU'?nataruAll():KA,list=source.filter(k=>(state.view==='R'||state.view==='L'?k.type===state.view:true)&&inHours(k)),f=state.hourFrom;return state.hourFrom>state.hourTo?list.sort((a,b)=>(minutes(a.time)-f*60+1440)%1440-(minutes(b.time)-f*60+1440)%1440):list;};
+  const inHours=k=>{if(!hasTime(k))return true;const h=Math.floor(minutes(k.time)/60),{hourFrom:f,hourTo:t}=state;if(f===t)return true;return f<t?h>=f&&h<t:h>=f||h<t;};
+  const visibleOrders=()=>{if(state.view==='KOSONG')return [];const source=state.view==='NATARU'?nataruAll():KA,list=source.filter(k=>(state.view==='R'||state.view==='L'?k.type===state.view:true)&&inHours(k)),f=state.hourFrom;const wrap=k=>hasTime(k)?(minutes(k.time)-f*60+1440)%1440:9999;return state.hourFrom>state.hourTo?list.sort((a,b)=>wrap(a)-wrap(b)):list;};
   const allShiftOrders=()=>sortKA([...KA,...nataruAll()]);
   const selectedOrders=()=>allShiftOrders().filter(({code,type})=>state.selected.has(selectionKey(type,code)));
   const codePair=code=>code.startsWith('R')?'L'+code.slice(1):'R'+code.slice(1);
@@ -96,10 +99,10 @@
     $('#clearSelection').disabled=selected.length===0;
     let lastHour=-1;
     $('#trainList').innerHTML=visible.length?visible.map(k=>{
-      const record=state.data.records[recordKey(k.code,k.type)],checked=state.selected.has(selectionKey(k.type,k.code)),hour=Math.floor(minutes(k.time)/60);
-      const head=hour!==lastHour?`<div class="hour-head">JAM ${String(hour).padStart(2,'0')}.00</div>`:'';lastHour=hour;
+      const record=state.data.records[recordKey(k.code,k.type)],checked=state.selected.has(selectionKey(k.type,k.code)),hour=hasTime(k)?Math.floor(minutes(k.time)/60):99;
+      const head=hour!==lastHour?`<div class="hour-head">${hour===99?'JAM BELUM ADA':`JAM ${String(hour).padStart(2,'0')}.00`}</div>`:'';lastHour=hour;
       const timeLabel=k.type==='R'?'DATANG':'LOK DINAS',extra=k.type==='R'?`tiba DAO ${k.dao}`:`brkt JAKK ${k.jakk} · ${k.ket}`;
-      return `${head}<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(k.code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(k.code)}" data-select-type="${k.type}" ${checked?'checked':''}><span></span></label><div class="train-time">${esc(k.time)}<small>${timeLabel}</small></div><b class="train-code">${esc(k.code)}<span class="tag ${k.type==='R'?'r':''}">${k.type}</span>${k.nataru?'<span class="tag nataru">NATARU</span>':''}</b><div class="route-text"><span class="train-name">${esc(k.name)} · ${esc(k.relasi)} · ${esc(extra)}</span>${record?'<b>Sudah disimpan</b>':''}${describe(record)}</div><div class="row-actions"><button class="edit-route" data-code="${esc(k.code)}" data-type="${k.type}">${record?'Ubah jalur':'Isi jalur'}</button>${k.custom?`<button class="del-nataru" type="button" data-del-nataru="${esc(k.code)}">Hapus KA</button>`:''}</div></article>`;
+      return `${head}<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(k.code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(k.code)}" data-select-type="${k.type}" ${checked?'checked':''}><span></span></label><div class="train-time">${esc(hasTime(k)?k.time:'--:--')}<small>${timeLabel}</small></div><b class="train-code">${esc(k.code)}<span class="tag ${k.type==='R'?'r':''}">${k.type}</span>${k.nataru?'<span class="tag nataru">NATARU</span>':''}</b><div class="route-text"><span class="train-name">${esc(k.name)} · ${esc(k.relasi)} · ${esc(extra)}</span>${record?'<b>Sudah disimpan</b>':''}${describe(record)}</div><div class="row-actions"><button class="edit-route" data-code="${esc(k.code)}" data-type="${k.type}">${record?'Ubah jalur':'Isi jalur'}</button>${k.custom?`<button class="del-nataru" type="button" data-del-nataru="${esc(k.code)}">Hapus KA</button>`:''}</div></article>`;
     }).join(''):`<div class="empty-list">${state.view==='NATARU'&&!nataruAll().length?'Belum ada KA Nataru. Tekan + Tambah KA Nataru.':'Tidak ada KA pada rentang jam ini.'}</div>`;
   }
 
