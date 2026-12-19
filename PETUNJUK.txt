@@ -144,3 +144,17 @@ Topologi wesel DAO ditranskrip dari gambar emplasemen:
   W17, W18, W19, dan W20. Sistem mencari lintasan antarjalur secara otomatis.
   Contoh masuk jalur 5 lalu gandeng jalur 8 mencantumkan
   W14-W15-W15B-W16, sehingga W15B tidak terlewat.
+
+TAB KA NATARU
+- KA tambahan/fakultatif Nataru dipisah dari GAPEKA reguler (R79F/L80F Gajayana
+  Fakultatif, R75F/L76F Borobudur). Daftar resminya ada di database.js (KA_NATARU).
+- Tombol "+ Tambah KA Nataru": ketik nomor KA, mis. 81F. Nomor ganjil otomatis
+  jadi R (kedatangan), nomor genap jadi L (lok dinas). KA tambahan sendiri
+  tersimpan di perangkat masing-masing dan bisa dihapus dengan "Hapus KA".
+- Form KA Nataru bisa dicentang dan dicetak bersama KA reguler.
+
+TAB FORM KOSONG
+- Mencetak form dengan nomor kereta dan jalur dikosongkan untuk diisi tangan.
+  Kalimat perintah, "Melalui sinyal langsir" dan "wesel" tetap tercetak.
+- Pilih jumlah form pola R (kedatangan) dan pola L (lok dinas), maksimal 23.
+- Tanggal, jam, dan petugas mengikuti isian "Data petugas dan jam".

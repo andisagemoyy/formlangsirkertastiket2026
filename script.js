@@ -2,15 +2,19 @@
   'use strict';
   const DB=window.LANGSIR_DB,STORAGE='formLangsirJakkGapeka2026V1',SHIFT='HARIAN';
   const minutes=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return h*60+m;};
-  const KA=[...window.KA_LIST].sort((a,b)=>minutes(a.time)-minutes(b.time)||a.type.localeCompare(b.type));
-  const kaInfo=(type,code)=>KA.find(k=>k.type===type&&k.code===code);
+  const sortKA=list=>[...list].sort((a,b)=>minutes(a.time)-minutes(b.time)||a.type.localeCompare(b.type));
+  const KA=sortKA(window.KA_LIST);
+  /* KA Nataru: daftar resmi dari database.js + KA yang ditambah sendiri di perangkat ini. */
+  const NATARU_BASE=(window.KA_NATARU||[]).map(k=>({...k,nataru:true}));
+  const nataruAll=()=>sortKA([...NATARU_BASE,...(state.data.nataru||[]).map(k=>({...k,nataru:true,custom:true}))]);
+  const kaInfo=(type,code)=>allShiftOrders().find(k=>k.type===type&&k.code===code);
   const $=(s,root=document)=>root.querySelector(s),$$=(s,root=document)=>[...root.querySelectorAll(s)];
   const unique=values=>[...new Set(values.filter(Boolean))];
   const reverse=values=>[...values].reverse();
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const state={shift:SHIFT,view:'ALL',formType:'R',hourFrom:0,hourTo:24,editing:'',data:loadData(),routes:[],selected:new Set()};
 
-  function loadData(){try{return JSON.parse(localStorage.getItem(STORAGE))||{records:{},counters:{},duty:{}};}catch{return {records:{},counters:{},duty:{}};}}
+  function loadData(){let data;try{data=JSON.parse(localStorage.getItem(STORAGE));}catch{data=null;}data=data||{records:{},counters:{},duty:{}};if(!Array.isArray(data.nataru))data.nataru=[];return data;}
   function saveData(){localStorage.setItem(STORAGE,JSON.stringify(state.data));}
   function localDate(){const d=new Date(),pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
   const dayNames=['MINGGU','SENIN','SELASA','RABU','KAMIS','JUMAT','SABTU'];
@@ -52,8 +56,8 @@
   const recordKey=(code,type=state.formType)=>`${$('#serviceDate').value}|${state.shift}|${type}|${code}`;
   const selectionKey=(type,code)=>`${type}|${code}`;
   const inHours=k=>{const h=Math.floor(minutes(k.time)/60),{hourFrom:f,hourTo:t}=state;if(f===t)return true;return f<t?h>=f&&h<t:h>=f||h<t;};
-  const visibleOrders=()=>{const list=KA.filter(k=>(state.view==='ALL'||k.type===state.view)&&inHours(k)),f=state.hourFrom;return state.hourFrom>state.hourTo?list.sort((a,b)=>(minutes(a.time)-f*60+1440)%1440-(minutes(b.time)-f*60+1440)%1440):list;};
-  const allShiftOrders=()=>KA;
+  const visibleOrders=()=>{if(state.view==='KOSONG')return [];const source=state.view==='NATARU'?nataruAll():KA,list=source.filter(k=>(state.view==='R'||state.view==='L'?k.type===state.view:true)&&inHours(k)),f=state.hourFrom;return state.hourFrom>state.hourTo?list.sort((a,b)=>(minutes(a.time)-f*60+1440)%1440-(minutes(b.time)-f*60+1440)%1440):list;};
+  const allShiftOrders=()=>sortKA([...KA,...nataruAll()]);
   const selectedOrders=()=>allShiftOrders().filter(({code,type})=>state.selected.has(selectionKey(type,code)));
   const codePair=code=>code.startsWith('R')?'L'+code.slice(1):'R'+code.slice(1);
   const roman=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
@@ -77,7 +81,12 @@
     $$('.type-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.view===state.view));
     $$('[data-preset]').forEach(b=>b.classList.toggle('on',b.dataset.preset===`${state.hourFrom},${state.hourTo}`));
     const hh=n=>String(n).padStart(2,'0')+':00';
-    $('#listTitle').textContent=(state.view==='R'?'Langsir Rangkaian':state.view==='L'?'Lok Dinas':'Semua langsir')+` · ${hh(state.hourFrom)}–${hh(state.hourTo)}`;
+    const blank=state.view==='KOSONG';
+    $('#blankPanel').hidden=!blank;$$('.hour-filter,.selection-bar,.toolbar,#trainList,.bottom-bar').forEach(el=>el.hidden=blank);
+    $('#addNataru').hidden=state.view!=='NATARU';
+    $('#nCount').textContent=`${nataruAll().length} KA`;
+    if(blank)updateBlankSummary();
+    $('#listTitle').textContent=(state.view==='R'?'Langsir Rangkaian':state.view==='L'?'Lok Dinas':state.view==='NATARU'?'KA Nataru':'Semua langsir reguler')+` · ${hh(state.hourFrom)}–${hh(state.hourTo)}`;
     $('#listMeta').textContent=`${visible.length} tampil · ${savedVisible} sudah diisi · ${selectedVisible} dicentang`;
     $('#allCount').textContent=`${KA.length} form`;$('#rCount').textContent=`${KA.filter(k=>k.type==='R').length} KA`;$('#lCount').textContent=`${KA.filter(k=>k.type==='L').length} lok`;
     $('#selectionHint').textContent=`${selectedVisible} dari ${visible.length} yang tampil · total ${selected.length} dipilih`;
@@ -90,8 +99,8 @@
       const record=state.data.records[recordKey(k.code,k.type)],checked=state.selected.has(selectionKey(k.type,k.code)),hour=Math.floor(minutes(k.time)/60);
       const head=hour!==lastHour?`<div class="hour-head">JAM ${String(hour).padStart(2,'0')}.00</div>`:'';lastHour=hour;
       const timeLabel=k.type==='R'?'DATANG':'LOK DINAS',extra=k.type==='R'?`tiba DAO ${k.dao}`:`brkt JAKK ${k.jakk} · ${k.ket}`;
-      return `${head}<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(k.code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(k.code)}" data-select-type="${k.type}" ${checked?'checked':''}><span></span></label><div class="train-time">${esc(k.time)}<small>${timeLabel}</small></div><b class="train-code">${esc(k.code)}<span class="tag ${k.type==='R'?'r':''}">${k.type}</span></b><div class="route-text"><span class="train-name">${esc(k.name)} · ${esc(k.relasi)} · ${esc(extra)}</span>${record?'<b>Sudah disimpan</b>':''}${describe(record)}</div><div class="row-actions"><button class="edit-route" data-code="${esc(k.code)}" data-type="${k.type}">${record?'Ubah jalur':'Isi jalur'}</button></div></article>`;
-    }).join(''):'<div class="empty-list">Tidak ada KA pada rentang jam ini.</div>';
+      return `${head}<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(k.code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(k.code)}" data-select-type="${k.type}" ${checked?'checked':''}><span></span></label><div class="train-time">${esc(k.time)}<small>${timeLabel}</small></div><b class="train-code">${esc(k.code)}<span class="tag ${k.type==='R'?'r':''}">${k.type}</span>${k.nataru?'<span class="tag nataru">NATARU</span>':''}</b><div class="route-text"><span class="train-name">${esc(k.name)} · ${esc(k.relasi)} · ${esc(extra)}</span>${record?'<b>Sudah disimpan</b>':''}${describe(record)}</div><div class="row-actions"><button class="edit-route" data-code="${esc(k.code)}" data-type="${k.type}">${record?'Ubah jalur':'Isi jalur'}</button>${k.custom?`<button class="del-nataru" type="button" data-del-nataru="${esc(k.code)}">Hapus KA</button>`:''}</div></article>`;
+    }).join(''):`<div class="empty-list">${state.view==='NATARU'&&!nataruAll().length?'Belum ada KA Nataru. Tekan + Tambah KA Nataru.':'Tidak ada KA pada rentang jam ini.'}</div>`;
   }
 
   function options(values,current,placeholder){return `<option value="">${placeholder}</option>`+values.map(v=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(v)}</option>`).join('');}
@@ -243,6 +252,59 @@
     try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(prepared),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=prepared.length===1?`Form_Langsir_${prepared[0].code}_${date}.xlsx`:`Form_Langsir_${prepared.length}_Terpilih_${date}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${prepared.length} form terpilih dibuat menjadi ${Math.ceil(prepared.length/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
   }
   function clearShift(){const prefix=`${$('#serviceDate').value}|${state.shift}|`,count=Object.keys(state.data.records).filter(k=>k.startsWith(prefix)).length;if(!count)return toast('Belum ada isian pada tanggal ini.');if(!confirm(`Hapus ${count} isian pada tanggal ${$('#serviceDate').value}?`))return;for(const key of Object.keys(state.data.records))if(key.startsWith(prefix))delete state.data.records[key];saveData();render();toast('Isian tanggal ini dikosongkan.');}
+  /* Tambah KA Nataru: nomor ganjil = R (kedatangan), genap = L (lok dinas). */
+  function parseNataruCode(raw){
+    const m=String(raw||'').toUpperCase().replace(/\s+/g,'').match(/^([RL])?(\d+)([A-Z]*)$/);
+    if(!m)return {error:'Isi nomor KA, mis. 79F atau 80F.'};
+    const type=Number(m[2])%2===1?'R':'L';
+    if(m[1]&&m[1]!==type)return {error:`Nomor ${m[2]} ${type==='R'?'ganjil':'genap'}, jadi kodenya ${type}${m[2]}${m[3]}.`};
+    return {type,code:`${type}${m[2]}${m[3]}`};
+  }
+  function syncNataruForm(){
+    const parsed=parseNataruCode($('#nataruCode').value),type=parsed.type||'R';
+    $('#nataruType').textContent=$('#nataruCode').value?(parsed.error||`${parsed.code} · ${type==='R'?'R · kedatangan (langsir rangkaian)':'L · lok dinas'}`):'';
+    $('#nataruTimeLabel').firstChild.textContent=type==='R'?'Jam datang':'Jam dinas lok';
+    $$('#nataruForm .only-r').forEach(el=>el.hidden=type!=='R');$$('#nataruForm .only-l').forEach(el=>el.hidden=type!=='L');
+  }
+  function openNataru(){$('#nataruForm').reset();syncNataruForm();$('#nataruDialog').showModal();$('#nataruCode').focus();}
+  function saveNataru(){
+    const parsed=parseNataruCode($('#nataruCode').value);
+    if(parsed.error)return toast(parsed.error);
+    if(allShiftOrders().some(k=>k.code===parsed.code))return toast(`${parsed.code} sudah ada di daftar.`);
+    const base={type:parsed.type,code:parsed.code,name:$('#nataruName').value.trim().toUpperCase(),relasi:$('#nataruRelasi').value.trim().toUpperCase(),time:$('#nataruTime').value};
+    const ka=parsed.type==='R'?{...base,dao:$('#nataruDao').value||'-'}:{...base,jakk:$('#nataruJakk').value||'-',ket:$('#nataruKet').value};
+    state.data.nataru.push(ka);saveData();$('#nataruDialog').close();render();toast(`${ka.code} ditambahkan ke KA Nataru.`);
+  }
+  function deleteNataru(code){
+    if(!confirm(`Hapus ${code} dari daftar KA Nataru di perangkat ini?`))return;
+    state.data.nataru=state.data.nataru.filter(k=>k.code!==code);
+    for(const key of [...state.selected])if(key.endsWith(`|${code}`))state.selected.delete(key);
+    saveData();render();toast(`${code} dihapus dari KA Nataru.`);
+  }
+
+  /* Form kosong: nomor kereta dan jalur dikosongkan, kalimat perintah tetap tercetak. */
+  const GAP='........';
+  const blankCount=id=>Math.max(0,Math.min(99,parseInt($(id).value,10)||0));
+  function blankSteps(type){
+    const step=movement=>({train_code:'',from_track:'',to_track:'',signals:'',switches:'',movement});
+    return type==='R'
+      ?[step(`${GAP} LANGSIR DARI JALUR ${GAP} KE JALUR ${GAP} DAO.`),step(`${GAP} LANGSIR DARI JALUR ${GAP} DAO KE JALUR ${GAP}.`)]
+      :[step(`${GAP} LANGSIR DARI JALUR ${GAP} KE JALUR ${GAP} DAO, GANDENG JALUR ${GAP} DAO.`),step(`${GAP} LANGSIR DARI JALUR ${GAP} DAO KE JALUR ${GAP}.`)];
+  }
+  function updateBlankSummary(){
+    const total=blankCount('#blankR')+blankCount('#blankL'),ok=total>=1&&total<=23;
+    $('#blankSummary').textContent=ok?`${total} form kosong · ${Math.ceil(total/2)} lembar Letter`:total>23?'Maksimal 23 form sekali cetak.':'Isi jumlah form minimal 1.';
+    $('#downloadBlank').disabled=!ok;
+  }
+  async function exportBlank(){
+    const nR=blankCount('#blankR'),nL=blankCount('#blankL'),total=nR+nL;
+    if(total<1||total>23)return toast('Jumlah form kosong 1 sampai 23.');
+    saveDuty();const date=$('#serviceDate').value,duty=currentDuty();
+    const head={service_day:currentServiceDay(),service_date:date,start_time:duty.startTime||'',end_time:duty.endTime||'',staff:staff()};
+    const orders=[...Array(nR).fill('R'),...Array(nL).fill('L')].map(type=>({...head,type,code:'',steps:blankSteps(type)}));
+    try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(orders),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Form_Langsir_Kosong_${total}_${date}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${total} form kosong dibuat menjadi ${Math.ceil(total/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
+  }
+
   let toastTimer;function toast(message){clearTimeout(toastTimer);const el=$('#toast');el.textContent=message;el.className='toast';el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,3500);}
 
   $('#serviceDate').value=localDate();
@@ -253,7 +315,11 @@
   $$('[data-preset]').forEach(b=>b.onclick=()=>{const [f,t]=b.dataset.preset.split(',').map(Number);setHours(f,t);});
   $$('.type-tabs button').forEach(b=>b.onclick=()=>{state.view=b.dataset.view;render();});
   $('#trainList').onchange=e=>{const input=e.target.closest('[data-select-code]');if(!input)return;const key=selectionKey(input.dataset.selectType,input.dataset.selectCode);if(input.checked)state.selected.add(key);else state.selected.delete(key);render();};
-  $('#trainList').onclick=e=>{const b=e.target.closest('[data-code]');if(b)openRoute(b.dataset.code,b.dataset.type);};
+  $('#trainList').onclick=e=>{const del=e.target.closest('[data-del-nataru]');if(del)return deleteNataru(del.dataset.delNataru);const b=e.target.closest('[data-code]');if(b)openRoute(b.dataset.code,b.dataset.type);};
+  $('#addNataru').onclick=openNataru;$('#nataruCode').oninput=syncNataruForm;
+  $('#nataruForm').onsubmit=e=>{e.preventDefault();saveNataru();};
+  $$('[data-close-nataru]').forEach(b=>b.onclick=()=>$('#nataruDialog').close());
+  $('#blankR').oninput=$('#blankL').oninput=updateBlankSummary;$('#downloadBlank').onclick=exportBlank;
   $('#routeForm').onsubmit=e=>{e.preventDefault();saveRoute();};
   $$('[data-close]').forEach(b=>b.onclick=()=>$('#routeDialog').close());
   $('#deleteRoute').onclick=deleteRoute;$('#clearShift').onclick=clearShift;

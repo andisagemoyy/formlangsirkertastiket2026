@@ -170,11 +170,9 @@ window.KA_LIST = [
   { type: "R", code: "R57", name: "SEMBRANI", relasi: "SBI-GMR", time: "06:20", dao: "06:33" },
   { type: "R", code: "R125", name: "BATAVIA", relasi: "SLO-GMR", time: "06:39", dao: "06:52" },
   { type: "R", code: "R61", name: "MANAHAN", relasi: "SLO-GMR", time: "06:56", dao: "07:09" },
-  { type: "R", code: "R79F", name: "GAJAYANA FAKULTATIF", relasi: "ML-GMR", time: "09:35", dao: "09:48" },
   { type: "R", code: "R51", name: "BRAWIJAYA", relasi: "ML-GMR", time: "09:47", dao: "10:00" },
   { type: "R", code: "R17", name: "MURIA", relasi: "SMT-GMR", time: "11:23", dao: "11:36" },
   { type: "R", code: "R133", name: "PARAHYANGAN", relasi: "BD-GMR", time: "14:08", dao: "14:21" },
-  { type: "R", code: "R75F", name: "BOROBUDUR", relasi: "LPN-GMR", time: "14:21", dao: "14:34" },
   { type: "R", code: "R29", name: "TAKSAKA", relasi: "YK-GMR", time: "15:23", dao: "15:36" },
   { type: "R", code: "R137", name: "PARAHYANGAN", relasi: "BD-GMR", time: "15:40", dao: "15:53" },
   { type: "R", code: "R13", name: "ARGO LAWU", relasi: "SLO-GMR", time: "15:57", dao: "16:10" },
@@ -200,7 +198,6 @@ window.KA_LIST = [
   { type: "L", code: "L60", name: "MANAHAN", relasi: "GMR-SLO", time: "09:08", jakk: "10:13", ket: "LD" },
   { type: "L", code: "L18", name: "MURIA", relasi: "GMR-SMT", time: "15:14", jakk: "16:07", ket: "LL" },
   { type: "L", code: "L52", name: "BRAWIJAYA", relasi: "GMR-ML", time: "15:44", jakk: "16:47", ket: "LL" },
-  { type: "L", code: "L76F", name: "BOROBUDUR", relasi: "GMR-LPN", time: "15:44", jakk: "16:33", ket: "LD" },
   { type: "L", code: "L58", name: "SEMBRANI", relasi: "GMR-SBI", time: "16:56", jakk: "18:10", ket: "LL" },
   { type: "L", code: "L50", name: "GAJAYANA", relasi: "GMR-ML", time: "17:50", jakk: "18:47", ket: "LD" },
   { type: "L", code: "L4", name: "ANGGREK", relasi: "GMR-SBI", time: "18:18", jakk: "19:30", ket: "LL" },
@@ -208,6 +205,19 @@ window.KA_LIST = [
   { type: "L", code: "L42", name: "PANDALUNGAN", relasi: "GMR-JR", time: "19:39", jakk: "20:38", ket: "LD" },
   { type: "L", code: "L34", name: "TAKSAKA", relasi: "GMR-YK", time: "20:19", jakk: "21:33", ket: "LD" },
   { type: "L", code: "L62", name: "MANAHAN", relasi: "GMR-SLO", time: "21:18", jakk: "22:11", ket: "LL" },
-  { type: "L", code: "L36", name: "ARGO ANJASMORO", relasi: "GMR-SBI", time: "22:11", jakk: "23:02", ket: "LL" },
+  { type: "L", code: "L36", name: "ARGO ANJASMORO", relasi: "GMR-SBI", time: "22:11", jakk: "23:02", ket: "LL" }
+];
+
+/*
+ * KA TAMBAHAN / FAKULTATIF NATARU (tampil di tab "KA Nataru", terpisah dari GAPEKA reguler).
+ * Nomor ganjil = R (kedatangan, langsir rangkaian), nomor genap = L (lok dinas).
+ * Format sama dengan KA_LIST: R memakai time (datang) dan dao (tiba DAO),
+ * L memakai time (dinas lok), jakk (berangkat JAKK) dan ket (LL/LD).
+ * KA yang ditambah lewat tombol "+ Tambah KA Nataru" tersimpan di perangkat masing-masing.
+ */
+window.KA_NATARU = [
+  { type: "R", code: "R79F", name: "GAJAYANA FAKULTATIF", relasi: "ML-GMR", time: "09:35", dao: "09:48" },
+  { type: "R", code: "R75F", name: "BOROBUDUR", relasi: "LPN-GMR", time: "14:21", dao: "14:34" },
+  { type: "L", code: "L76F", name: "BOROBUDUR", relasi: "GMR-LPN", time: "15:44", jakk: "16:33", ket: "LD" },
   { type: "L", code: "L80F", name: "GAJAYANA FAKULTATIF", relasi: "GMR-ML", time: "22:41", jakk: "23:35", ket: "LD" }
 ];

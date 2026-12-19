@@ -49,11 +49,23 @@
         </div>
       </details>
 
-      <div class="type-tabs three" role="tablist">
+      <div class="type-tabs five" role="tablist">
         <button data-view="ALL" class="active" role="tab"><b>R+L</b><span>Semua</span><small id="allCount"></small></button>
         <button data-view="R" role="tab"><b>R</b><span>Langsir Rangkaian</span><small id="rCount"></small></button>
         <button data-view="L" role="tab"><b>L</b><span>Lok Dinas</span><small id="lCount"></small></button>
+        <button data-view="NATARU" role="tab"><b>N</b><span>KA Nataru</span><small id="nCount"></small></button>
+        <button data-view="KOSONG" role="tab"><b>&#9633;</b><span>Form Kosong</span><small>Diisi tangan</small></button>
       </div>
+
+      <section id="blankPanel" class="blank-panel" hidden>
+        <h2>Form langsir kosong</h2>
+        <p>Nomor kereta dan jalur dikosongkan untuk diisi tangan. Tulisan perintah, sinyal, dan wesel tetap tercetak. Tanggal, jam, dan petugas mengikuti isian di atas.</p>
+        <div class="blank-grid">
+          <label>Pola R · kedatangan<input id="blankR" type="number" min="0" max="23" value="2" inputmode="numeric"><small>LANGSIR DARI JALUR … KE JALUR … DAO</small></label>
+          <label>Pola L · lok dinas<input id="blankL" type="number" min="0" max="23" value="0" inputmode="numeric"><small>MASUK JALUR … DAO, GANDENG JALUR … DAO</small></label>
+        </div>
+        <div class="blank-actions"><b id="blankSummary"></b><button id="downloadBlank" class="primary" type="button">Cetak Form Kosong</button></div>
+      </section>
 
       <div class="hour-filter">
         <label>Dari jam<select id="hourFrom"></select></label>
@@ -77,13 +89,30 @@
 
       <div class="toolbar">
         <div><h2 id="listTitle">Langsir Rangkaian</h2><p id="listMeta"></p></div>
-        <div class="toolbar-actions"><button id="clearShift" class="ghost">Kosongkan tanggal ini</button><button id="downloadExcel" class="primary">Cetak Form Terpilih</button></div>
+        <div class="toolbar-actions"><button id="addNataru" class="ghost" type="button" hidden>+ Tambah KA Nataru</button><button id="clearShift" class="ghost">Kosongkan tanggal ini</button><button id="downloadExcel" class="primary">Cetak Form Terpilih</button></div>
       </div>
 
       <div id="trainList" class="train-list"></div>
       <div class="bottom-bar"><div><b id="savedSummary">Belum ada form dipilih</b><small>Kertas Letter · dua form utuh per lembar.</small></div><button id="downloadExcelBottom" class="primary">Cetak Form Terpilih</button></div>
     </section>
   </main>
+
+  <dialog id="nataruDialog">
+    <form id="nataruForm">
+      <div class="dialog-head"><div><p class="eyebrow">KA NATARU</p><h2>Tambah KA Nataru</h2></div><button type="button" class="close" data-close-nataru>×</button></div>
+      <p class="route-help">Nomor ganjil = <b>R</b> (kedatangan, langsir rangkaian). Nomor genap = <b>L</b> (lok dinas). Contoh: 79F jadi R79F, 80F jadi L80F.</p>
+      <div class="stage-grid nataru-grid">
+        <label>Nomor KA<input id="nataruCode" required placeholder="mis. 80F" autocomplete="off"><small id="nataruType" class="nataru-type"></small></label>
+        <label>Nama KA<input id="nataruName" required placeholder="mis. GAJAYANA FAKULTATIF" autocomplete="off"></label>
+        <label>Relasi<input id="nataruRelasi" placeholder="mis. GMR-ML" autocomplete="off"></label>
+        <label id="nataruTimeLabel">Jam<input id="nataruTime" type="time" required></label>
+        <label class="only-r">Tiba DAO<input id="nataruDao" type="time"></label>
+        <label class="only-l">Berangkat JAKK<input id="nataruJakk" type="time"></label>
+        <label class="only-l">Keterangan lok<select id="nataruKet"><option value="LL">LL</option><option value="LD">LD</option></select></label>
+      </div>
+      <div class="dialog-actions"><span></span><span></span><button type="button" class="ghost" data-close-nataru>Batal</button><button class="primary">Tambah</button></div>
+    </form>
+  </dialog>
 
   <dialog id="routeDialog">
     <form id="routeForm">
