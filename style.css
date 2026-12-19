@@ -35,3 +35,4 @@
 .nataru-type{display:block;margin-top:6px;font-weight:700;color:var(--orange)}
 .tag.nataru{background:#fff3eb;color:var(--orange);margin-left:4px}.del-nataru{border:0;background:none;color:#b42318;font-weight:700;padding:8px 4px;font-size:12px}
 @media(max-width:720px){.type-tabs.five{grid-template-columns:1fr 1fr}.type-tabs.five button:first-child{grid-column:1/3}.blank-grid{grid-template-columns:1fr}.blank-actions{flex-direction:column;align-items:stretch}}
+.staff-note{margin:0 20px 12px;font-size:13px;color:var(--muted)}.staff-grid label small{font-weight:400;color:var(--muted)}

@@ -5,6 +5,9 @@
   /* KA tanpa jam (mis. KA tambahan yang jamnya belum ada) ditaruh paling akhir. */
   const hasTime=k=>/^\d{1,2}:\d{2}$/.test(k?.time||'');
   const sortMinutes=k=>hasTime(k)?minutes(k.time):9999;
+  /* Jam mulai langsir otomatis = jam KA + LANGSIR_DB.startOffsetMinutes (bawaan 4 menit). */
+  const START_OFFSET=Number.isFinite(window.LANGSIR_DB?.startOffsetMinutes)?window.LANGSIR_DB.startOffsetMinutes:4;
+  const startTimeFor=k=>{if(!hasTime(k))return '';const t=(minutes(k.time)+START_OFFSET)%1440;return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;};
   const sortKA=list=>[...list].sort((a,b)=>sortMinutes(a)-sortMinutes(b)||a.type.localeCompare(b.type));
   const KA=sortKA(window.KA_LIST);
   /* KA Nataru: daftar resmi dari database.js + KA yang ditambah sendiri di perangkat ini. */
@@ -101,7 +104,7 @@
     $('#trainList').innerHTML=visible.length?visible.map(k=>{
       const record=state.data.records[recordKey(k.code,k.type)],checked=state.selected.has(selectionKey(k.type,k.code)),hour=hasTime(k)?Math.floor(minutes(k.time)/60):99;
       const head=hour!==lastHour?`<div class="hour-head">${hour===99?'JAM BELUM ADA':`JAM ${String(hour).padStart(2,'0')}.00`}</div>`:'';lastHour=hour;
-      const timeLabel=k.type==='R'?'DATANG':'LOK DINAS',extra=k.type==='R'?`tiba DAO ${k.dao}`:`brkt JAKK ${k.jakk} · ${k.ket}`;
+      const timeLabel=k.type==='R'?'DATANG':'LOK DINAS',extra=(k.type==='R'?`tiba DAO ${k.dao}`:`brkt JAKK ${k.jakk} · ${k.ket}`)+(hasTime(k)?` · mulai langsir ${startTimeFor(k)}`:'');
       return `${head}<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(k.code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(k.code)}" data-select-type="${k.type}" ${checked?'checked':''}><span></span></label><div class="train-time">${esc(hasTime(k)?k.time:'--:--')}<small>${timeLabel}</small></div><b class="train-code">${esc(k.code)}<span class="tag ${k.type==='R'?'r':''}">${k.type}</span>${k.nataru?'<span class="tag nataru">NATARU</span>':''}</b><div class="route-text"><span class="train-name">${esc(k.name)} · ${esc(k.relasi)} · ${esc(extra)}</span>${record?'<b>Sudah disimpan</b>':''}${describe(record)}</div><div class="row-actions"><button class="edit-route" data-code="${esc(k.code)}" data-type="${k.type}">${record?'Ubah jalur':'Isi jalur'}</button>${k.custom?`<button class="del-nataru" type="button" data-del-nataru="${esc(k.code)}">Hapus KA</button>`:''}</div></article>`;
     }).join(''):`<div class="empty-list">${state.view==='NATARU'&&!nataruAll().length?'Belum ada KA Nataru. Tekan + Tambah KA Nataru.':'Tidak ada KA pada rentang jam ini.'}</div>`;
   }
@@ -251,7 +254,7 @@
   async function exportOrders(codes=selectedOrders()){
     if(!codes.length)return toast('Checklist dulu form yang ingin dicetak.');
     saveDuty();const date=$('#serviceDate').value,duty=currentDuty();
-    const prepared=codes.map(({code,type})=>{const saved=state.data.records[`${date}|${state.shift}|${type}|${code}`],blankSteps=[{train_code:code,movement:blankMovement(code)},{train_code:codePair(code),movement:blankMovement(codePair(code))}],fresh=saved?.input?currentSteps(code,type,saved.input):null,steps=fresh||[saved?.steps?.[0]||blankSteps[0],saved?.steps?.[1]||blankSteps[1]];return {...(saved||{}),date,shift:state.shift,type,code,steps,service_day:currentServiceDay(),service_date:date,start_time:duty.startTime||'',end_time:duty.endTime||'',staff:staff()};});
+    const prepared=codes.map(({code,type})=>{const saved=state.data.records[`${date}|${state.shift}|${type}|${code}`],blankSteps=[{train_code:code,movement:blankMovement(code)},{train_code:codePair(code),movement:blankMovement(codePair(code))}],fresh=saved?.input?currentSteps(code,type,saved.input):null,steps=fresh||[saved?.steps?.[0]||blankSteps[0],saved?.steps?.[1]||blankSteps[1]];return {...(saved||{}),date,shift:state.shift,type,code,steps,service_day:currentServiceDay(),service_date:date,start_time:startTimeFor(kaInfo(type,code))||duty.startTime||'',end_time:duty.endTime||'',staff:staff()};});
     try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(prepared),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=prepared.length===1?`Form_Langsir_${prepared[0].code}_${date}.xlsx`:`Form_Langsir_${prepared.length}_Terpilih_${date}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${prepared.length} form terpilih dibuat menjadi ${Math.ceil(prepared.length/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
   }
   function clearShift(){const prefix=`${$('#serviceDate').value}|${state.shift}|`,count=Object.keys(state.data.records).filter(k=>k.startsWith(prefix)).length;if(!count)return toast('Belum ada isian pada tanggal ini.');if(!confirm(`Hapus ${count} isian pada tanggal ${$('#serviceDate').value}?`))return;for(const key of Object.keys(state.data.records))if(key.startsWith(prefix))delete state.data.records[key];saveData();render();toast('Isian tanggal ini dikosongkan.');}

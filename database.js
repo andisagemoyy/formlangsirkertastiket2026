@@ -105,6 +105,11 @@ window.LANGSIR_DB = {
     fromStorage: { signals: [], switches: [] }
   },
 
+  /* JAM MULAI LANGSIR di form = jam KA + menit ini.
+   * R: jam datang JAKK + 4 menit (00:19 -> 00:23). L: jam dinas lok + 4 menit.
+   * KA tanpa jam memakai "Jam mulai" di Data petugas dan jam. */
+  startOffsetMinutes: 4,
+
   /* GEOMETRI ARSIR - viewBox sama dengan gambar asli 2800 x 1155. */
   geometry: {
     jakkToDaoMouth: {
