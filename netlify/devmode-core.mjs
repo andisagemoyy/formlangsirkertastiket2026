@@ -8,6 +8,7 @@ export const DEFAULT_HASH = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81
 const KEY = 'state';
 const ROLES = ['SCHOWING', 'PLR', 'MAS', 'PAP'];
 const MAX_BODY = 200_000;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
@@ -43,7 +44,12 @@ function cleanList(list) {
 const publicView = state => ({ petugas: Array.isArray(state.petugas) ? state.petugas : null, updatedAt: state.updatedAt || null, resetAt: state.resetAt || null, customPassword: !!state.pass });
 
 export async function handle(req, store) {
-  if (req.method === 'GET') return json(publicView(await readState(store)));
+  if (req.method === 'GET') {
+    const date = new URL(req.url).searchParams.get('date');
+    const view = publicView(await readState(store));
+    if (DATE.test(date || '')) view.plan = await store.get(`plan/${date}`, { type: 'json', consistency: 'strong' });
+    return json(view);
+  }
   if (req.method !== 'POST') return json({ error: 'Metode tidak didukung.' }, 405);
 
   const text = await req.text();
@@ -74,6 +80,15 @@ export async function handle(req, store) {
       const next = { ...state, pass: { salt: salt.toString('hex'), hash: scryptSync(pw, salt, 32).toString('hex') }, updatedAt: now };
       await store.setJSON(KEY, next);
       return json({ ok: true, ...publicView(next) });
+    }
+    case 'plan': {
+      // Rencana jalur per tanggal (teks tempelan). Teks kosong = hapus rencana tanggal itu.
+      if (!DATE.test(body.date || '')) return json({ error: 'Tanggal tidak valid.' }, 400);
+      const planText = String(body.text ?? '').slice(0, 20_000);
+      if (!planText.trim()) { await store.delete(`plan/${body.date}`); return json({ ok: true, plan: null }); }
+      const plan = { text: planText, updatedAt: now };
+      await store.setJSON(`plan/${body.date}`, plan);
+      return json({ ok: true, plan });
     }
     case 'reset':
       // Kembali ke awal: daftar petugas bawaan (petugas.js) dan password awal.

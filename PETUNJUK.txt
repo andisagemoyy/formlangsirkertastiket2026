@@ -178,3 +178,16 @@ MODE PENGEMBANG (SINKRON SEMUA PC)
   di PC itu (tidak sinkron).
 - Server: netlify/functions/devmode.mjs dan netlify/devmode-core.mjs
   (penyimpanan Netlify Blobs "mode-pengembang").
+
+RENCANA JALUR (MODE PENGEMBANG)
+- Masuk Mode Pengembang, pilih tanggal dinas, buka "Rencana jalur", tempel daftar
+  lalu klik "Baca & isi jalur". Semua KA yang disebut otomatis dicentang dan
+  jalurnya terisi (sinyal & wesel otomatis), tinggal Cetak Form Terpilih.
+- Format bebas, satu KA per baris: R7001 > 1, R29 6, 59=4, L76F 3-2, L58 >
+  Nomor ganjil selalu R. L dengan dua angka: masuk jalur pertama, gandeng jalur kedua.
+  Baris tanpa jalur: KA tetap dicentang, jalur diisi manual.
+- Sembrani dan Pandalungan: rangkaian selalu di JAKK IX. KA lain acak
+  (rangkaian VIII/IX, lok mantan VII/VIII), sama di semua PC. Aturan ada di
+  database.js (PLAN_RULES). Jalur tetap bisa diubah lewat "Isi jalur".
+- Rencana tersimpan di server per tanggal: PC lain yang membuka tanggal itu
+  langsung mendapat centang dan jalur yang sama (isian manual tidak ditimpa).

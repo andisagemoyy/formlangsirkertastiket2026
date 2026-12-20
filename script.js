@@ -164,8 +164,9 @@
   }
   function stepsForL(code,input={}){
     const from='JAKK VII',entry=input.entry||'',coupling=input.coupling||'',to=input.return||'',route1=couplingRoute(from,entry,coupling),route2=directRoute(coupling,to);
-    const movement1=route1?`${code} LANGSIR DARI JALUR VII KE JALUR ${shortTrack(entry)} DAO, GANDENG JALUR ${shortTrack(coupling)} DAO.`:blankMovement(code);
-    const movement2=route2?`${codePair(code)} LANGSIR DARI JALUR ${shortTrack(coupling)} DAO KE JALUR ${shortTrack(to)}.`:blankMovement(codePair(code));
+    // Lok dinas selalu: dari jalur VII ke jalur x DAO, gandeng jalur x DAO (titik kosong bila belum diisi).
+    const movement1=route1?`${code} LANGSIR DARI JALUR VII KE JALUR ${shortTrack(entry)} DAO, GANDENG JALUR ${shortTrack(coupling)} DAO.`:`${code} LANGSIR DARI JALUR VII KE JALUR ${entry?shortTrack(entry):'   '} DAO, GANDENG JALUR ${coupling?shortTrack(coupling):'   '} DAO.`;
+    const movement2=route2?`${codePair(code)} LANGSIR DARI JALUR ${shortTrack(coupling)} DAO KE JALUR ${shortTrack(to)}.`:`${codePair(code)} LANGSIR DARI JALUR ${coupling?shortTrack(coupling):'   '} DAO KE JALUR ${to?shortTrack(to):'   '}.`;
     return [
       {train_code:code,route_id:route1?.id||'',from_track:route1?from:'',to_track:route1?coupling:'',via:'',signals:route1?.signals.join(', ')||'',switches:route1?.switches.join(', ')||'',movement:movement1,verified:!!route1?.verified},
       {train_code:codePair(code),route_id:route2?.id||'',from_track:route2?coupling:'',to_track:route2?to:'',via:'',signals:route2?.signals.join(', ')||'',switches:route2?.switches.join(', ')||'',movement:movement2,verified:!!route2?.verified}
@@ -260,7 +261,7 @@
   async function exportOrders(codes=selectedOrders()){
     if(!codes.length)return toast('Checklist dulu form yang ingin dicetak.');
     saveDuty();const date=$('#serviceDate').value,duty=currentDuty();
-    const prepared=codes.map(({code,type})=>{const saved=state.data.records[`${date}|${state.shift}|${type}|${code}`],blankSteps=[{train_code:code,movement:blankMovement(code)},{train_code:codePair(code),movement:blankMovement(codePair(code))}],fresh=type==='K'?krlSteps(kaInfo(type,code)):saved?.input?currentSteps(code,type,saved.input):null,steps=fresh||[saved?.steps?.[0]||blankSteps[0],saved?.steps?.[1]||blankSteps[1]];return {...(saved||{}),date,shift:state.shift,type,code,steps,service_day:currentServiceDay(),service_date:date,start_time:startTimeFor(kaInfo(type,code))||duty.startTime||'',end_time:duty.endTime||'',staff:staff()};});
+    const prepared=codes.map(({code,type})=>{const saved=state.data.records[`${date}|${state.shift}|${type}|${code}`],blankSteps=type==='L'?stepsForL(code,{}):[{train_code:code,movement:blankMovement(code)},{train_code:codePair(code),movement:blankMovement(codePair(code))}],fresh=type==='K'?krlSteps(kaInfo(type,code)):saved?.input?currentSteps(code,type,saved.input):null,steps=fresh||[saved?.steps?.[0]||blankSteps[0],saved?.steps?.[1]||blankSteps[1]];return {...(saved||{}),date,shift:state.shift,type,code,steps,service_day:currentServiceDay(),service_date:date,start_time:startTimeFor(kaInfo(type,code))||duty.startTime||'',end_time:duty.endTime||'',staff:staff()};});
     try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(prepared),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=prepared.length===1?`Form_Langsir_${prepared[0].code}_${date}.xlsx`:`Form_Langsir_${prepared.length}_Terpilih_${date}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${prepared.length} form terpilih dibuat menjadi ${Math.ceil(prepared.length/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
   }
   function clearShift(){const prefix=`${$('#serviceDate').value}|${state.shift}|`,count=Object.keys(state.data.records).filter(k=>k.startsWith(prefix)).length;if(!count)return toast('Belum ada isian pada tanggal ini.');if(!confirm(`Hapus ${count} isian pada tanggal ${$('#serviceDate').value}?`))return;for(const key of Object.keys(state.data.records))if(key.startsWith(prefix))delete state.data.records[key];saveData();render();toast('Isian tanggal ini dikosongkan.');}
@@ -317,6 +318,71 @@
     try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(orders),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Form_Langsir_Kosong_${total}_${date}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${total} form kosong dibuat menjadi ${Math.ceil(total/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
   }
 
+  /*
+   * RENCANA JALUR (tempel dari Mode Pengembang). Satu KA per baris, pemisah bebas:
+   *   R7001 > 1   |  R29 6  |  59=4 (ganjil = R)  |  L76F 3-2 (masuk 3, gandeng 2)  |  L58 > (kosong)
+   * Aturan jalur JAKK (window.PLAN_RULES di database.js; tetap bisa diubah lewat Isi jalur):
+   *   - Sembrani & Pandalungan: rangkaian selalu di JAKK IX.
+   *   - KA lain: rangkaian acak VIII/IX, lok mantan acak VII/VIII. Acak-nya tetap untuk
+   *     tanggal + KA yang sama, jadi semua PC mendapat jalur yang sama.
+   *   - Form L dinas: gerakan 1 selalu dari JAKK VII masuk DAO, gandeng DAO.
+   * Semua KA yang disebut otomatis dicentang. Baris kosong: dicentang, jalur tidak diubah.
+   */
+  const RULES={jalurIX:['SEMBRANI','PANDALUNGAN'],rangkaianLain:['JAKK VIII','JAKK IX'],lokMantan:['JAKK VII','JAKK VIII'],...(window.PLAN_RULES||{})};
+  const mustIX=ka=>RULES.jalurIX.some(w=>String(ka?.name||'').toUpperCase().includes(String(w).toUpperCase()));
+  const pick=(list,seed)=>{let h=2166136261;for(const c of seed){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return list[(h>>>0)%list.length];};
+  function parsePlan(text){
+    const out=[];
+    for(const raw of String(text||'').split(/[\n;]+/)){
+      const line=raw.trim();if(!line)continue;
+      const s=line.toUpperCase().replace(/^\s*KA\b\.?/,'').trim();
+      const m=s.match(/^([RL])?\s*(\d+)([A-Z]?)(?![A-Z0-9])(.*)$/);
+      if(!m){out.push({line,error:'Tidak terbaca'});continue;}
+      const [,prefix,digits,suffix,rest]=m,parity=Number(digits)%2===1?'R':'L';
+      if(prefix&&prefix!==parity){out.push({line,error:parity==='R'?'Nomor ganjil selalu R (L ganjil tidak dibuat form)':'Nomor genap = L'});continue;}
+      const type=parity,code=`${type}${digits}${suffix}`,nums=(rest.match(/\d+/g)||[]).map(Number);
+      const bad=nums.find(n=>n<1||n>11);
+      if(bad!==undefined){out.push({line,code,type,error:`Jalur DAO ${bad} tidak ada (1–11)`});continue;}
+      out.push({line,code,type,dao:nums[0]||null,dao2:nums[1]||null});
+    }
+    return out;
+  }
+  function applyPlan(text,{fromServer=false}={}){
+    const items=parsePlan(text),date=$('#serviceDate').value,report=[];let filled=0,selected=0;
+    for(const it of items){
+      if(it.error){report.push({...it,ok:false,note:it.error});continue;}
+      const ka=kaInfo(it.type,it.code);
+      if(!ka){report.push({...it,ok:false,note:'Tidak ada di daftar KA'});continue;}
+      state.selected.add(selectionKey(it.type,it.code));selected++;
+      const key=`${date}|${state.shift}|${it.type}|${it.code}`,existing=state.data.records[key],old=existing?.input||{};
+      if(!it.dao){report.push({...it,ok:true,note:'Dicentang, jalur belum diisi'});continue;}
+      if(fromServer&&existing&&existing.source!=='plan'){report.push({...it,ok:true,note:'Dicentang, isian manual dipertahankan'});continue;}
+      const ix=mustIX(ka),rangkaian=ix?'JAKK IX':pick(RULES.rangkaianLain,`${date}|${it.code}|rangkaian`),lok=pick(RULES.lokMantan,`${date}|${it.code}|lok`);let input;
+      if(it.type==='R'){
+        const dao=`DAO ${it.dao}`;
+        input=old.mode==='bagasi'?{...old,dao,return:old.return||lok}
+          :{kind:'R',from:old.from||rangkaian,dao,return:old.return||lok};
+      }else{
+        input={kind:'L',from:'JAKK VII',entry:`DAO ${it.dao}`,coupling:`DAO ${it.dao2||it.dao}`,return:old.return||rangkaian};
+      }
+      const steps=currentSteps(it.code,it.type,input),daily=existing?.daily_number||nextNumber(date);
+      state.data.records[key]={date,shift:state.shift,type:it.type,code:it.code,daily_number:daily,number:existing?.number||numberText(daily,date),input,steps,source:'plan',updated_at:new Date().toISOString()};
+      filled++;
+      const route=it.type==='R'?`${input.from} → ${input.dao} → ${input.return}`:`VII → ${input.entry}${input.coupling!==input.entry?` gandeng ${input.coupling}`:''} → ${input.return}`;
+      report.push({...it,ok:true,note:route+(ix?' (Sembrani/Pandalungan: IX)':'')});
+    }
+    saveData();render();
+    return {date,report,filled,selected,errors:report.filter(r=>!r.ok).length};
+  }
+  async function syncPlanFromServer(){
+    if(!window.DevMode?.loadPlan)return;
+    const date=$('#serviceDate').value;
+    try{const plan=await window.DevMode.loadPlan(date);if(date!==$('#serviceDate').value||!plan?.text)return;
+      const r=applyPlan(plan.text,{fromServer:true});
+      if(r.selected)toast(`Rencana jalur ${date} dimuat: ${r.selected} KA dicentang, ${r.filled} jalur terisi.`);}catch{}
+  }
+  window.FormLangsir={applyPlan,parsePlan,syncPlanFromServer,date:()=>$('#serviceDate').value};
+
   let toastTimer;function toast(message){clearTimeout(toastTimer);const el=$('#toast');el.textContent=message;el.className='toast';el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,3500);}
 
   $('#serviceDate').value=localDate();
@@ -338,7 +404,7 @@
   $('#selectAllShift').onchange=e=>{for(const {code,type} of visibleOrders()){const key=selectionKey(type,code);if(e.target.checked)state.selected.add(key);else state.selected.delete(key);}render();};
   $('#clearSelection').onclick=()=>{state.selected.clear();render();};
   $('#downloadExcel').onclick=$('#downloadExcelBottom').onclick=()=>exportOrders();
-  $('#serviceDate').onchange=()=>{loadDuty();render();};
+  $('#serviceDate').onchange=()=>{loadDuty();render();syncPlanFromServer();};
   $('#serviceDay').onchange=()=>{syncDayControl();saveDuty();};
   $$('#startTime,#endTime,#staffSchowing,#staffPlr,#staffMas,#staffPap').forEach(el=>el.onchange=saveDuty);
   setHours(0,24);loadDuty();

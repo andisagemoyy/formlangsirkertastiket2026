@@ -249,3 +249,16 @@ window.KA_KRL = [
   { type: "K", code: "2263", name: "KRL", relasi: "LANGSIR KRL", time: "", steps: [["JAKK VII", "L144"], ["L144", "JAKK VI"]] },
   { type: "K", code: "2202", name: "KRL", relasi: "LANGSIR KRL", time: "", steps: [["JAKK VI", "L144"], ["L144", "JAKK VII"]] }
 ];
+
+/*
+ * ATURAN JALUR JAKK untuk "Rencana jalur" (tempel daftar di Mode Pengembang).
+ * - KA yang namanya memuat salah satu kata di jalurIX: rangkaian selalu di jalur IX
+ *   (form R: asal rangkaian; form L dinas: rangkaian kembali ke JAKK).
+ * - KA lain dipilih acak tapi tetap untuk tanggal + KA yang sama (sama di semua PC):
+ *   rangkaian di salah satu rangkaianLain, lok mantan di salah satu lokMantan.
+ */
+window.PLAN_RULES = {
+  jalurIX: ["SEMBRANI", "PANDALUNGAN"],
+  rangkaianLain: ["JAKK VIII", "JAKK IX"],
+  lokMantan: ["JAKK VII", "JAKK VIII"]
+};

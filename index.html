@@ -143,6 +143,12 @@
     <div class="dialog-head"><div><p class="eyebrow">MODE PENGEMBANG</p><h2>Kelola petugas</h2><p id="devCount" class="dev-count"></p><p id="devSync" class="dev-sync"></p></div><button type="button" class="close" data-dev-close>×</button></div>
     <div class="dev-table-wrap"><table class="dev-table"><thead><tr><th>Jabatan</th><th>Nama</th><th>NIPP</th><th></th></tr></thead><tbody id="devRows"></tbody></table></div>
     <div class="dev-actions spread"><button type="button" id="devAdd" class="ghost">+ Tambah petugas</button><button type="button" id="devSave" class="primary">Simpan daftar</button></div>
+    <details class="dev-more" id="planBox" open><summary>Rencana jalur (tempel daftar)</summary>
+      <p>Untuk tanggal <b id="planDate"></b>. Satu KA per baris, pemisah bebas: <code>R7001 &gt; 1</code>, <code>R29 6</code>, <code>59=4</code>, <code>L76F 3-2</code>. Nomor ganjil = R. Semua KA yang disebut otomatis dicentang.</p>
+      <textarea id="planText" rows="8" spellcheck="false" placeholder="R7001 > 1&#10;R29 > 6&#10;L76F > 3-2&#10;59 > 4"></textarea>
+      <div class="dev-actions"><button type="button" id="planApply" class="primary">Baca &amp; isi jalur</button></div>
+      <div id="planReport" class="plan-report"></div>
+    </details>
     <details class="dev-more"><summary>Cadangan (ekspor / impor)</summary>
       <p>Daftar petugas tersinkron otomatis ke semua PC. Unduh <b>petugas.js</b> sebagai cadangan, atau muat cadangan lalu klik Simpan.</p>
       <div class="dev-actions"><button type="button" id="devExport" class="ghost">Unduh petugas.js</button><label class="ghost dev-file">Muat petugas.js<input id="devImport" type="file" accept=".js,.json" hidden></label></div>

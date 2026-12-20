@@ -62,8 +62,8 @@
     else{list=loadList();sync.pendingUpload=hasLocal()&&list.length>0;}
     syncDatalists();renderSync();
   }
-  async function api(payload){
-    const res=await fetch(API,payload?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),cache:'no-store'}:{cache:'no-store'});
+  async function api(payload,query=''){
+    const res=await fetch(API+query,payload?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),cache:'no-store'}:{cache:'no-store'});
     let data={};try{data=await res.json();}catch{}
     if(!res.ok){const err=new Error(data.error||`Server ${res.status}`);err.status=res.status;throw err;}
     return data;
@@ -101,6 +101,23 @@
     if(on){sess.set(KEY_SESSION,'1');if(password!=null)sess.set(KEY_PASS,password);}else{sess.del(KEY_SESSION);sess.del(KEY_PASS);}
     $('#devBadge').textContent=on?'Mode Pengembang (aktif)':'Mode Pengembang';$('#devBadge').classList.toggle('on',on);
   }
+  // ---- Rencana jalur per tanggal (disimpan di server agar sinkron) ----
+  const KEY_PLAN='formLangsirPlan:';
+  async function loadPlan(date){
+    if(REMOTE){try{const data=await api(null,`?date=${encodeURIComponent(date)}`);if(data.plan?.text)try{localStorage.setItem(KEY_PLAN+date,data.plan.text);}catch{}return data.plan||null;}catch{}}
+    try{const text=localStorage.getItem(KEY_PLAN+date);return text?{text,local:true}:null;}catch{return null;}
+  }
+  function renderPlanReport(r){
+    const box=$('#planReport');if(!box)return;
+    if(!r){box.innerHTML='';return;}
+    box.innerHTML=`<p><b>${r.selected} KA dicentang · ${r.filled} jalur terisi${r.errors?` · ${r.errors} baris bermasalah`:''}</b></p><ul>${r.report.map(x=>`<li class="${x.ok?'ok':'bad'}"><b>${esc(x.code||x.line)}</b> ${esc(x.note)}</li>`).join('')}</ul>`;
+  }
+  async function preparePlanBox(){
+    const date=window.FormLangsir?.date?.()||'';$('#planDate').textContent=date;renderPlanReport(null);
+    const plan=await loadPlan(date);$('#planText').value=plan?.text||'';
+  }
+  window.DevMode={loadPlan};
+
   async function openPanel(){
     // Cek ulang sesi ke server: password bisa saja sudah diganti/di-reset dari PC lain.
     if(REMOTE&&sync.state!=='offline'){
@@ -108,7 +125,7 @@
       catch(err){if(err.status===401){lostSession();return requestDev();}sync.state='offline';}
     }
     else if(!REMOTE)list=loadList();
-    renderPanel();$('#devPanel').showModal();
+    renderPanel();preparePlanBox();$('#devPanel').showModal();
   }
   function requestDev(){
     if(isOn())return openPanel();
@@ -160,10 +177,21 @@
       }else{try{localStorage.removeItem(KEY_LIST);localStorage.removeItem(KEY_HASH);}catch{}list=defaults();syncDatalists();}
       setMode(false);$('#devPanel').close();toast('Mode pengembang direset: daftar petugas kembali ke bawaan dan password kembali ke password awal. Segera ganti password.');};
     $('#devExit').onclick=()=>{setMode(false);$('#devPanel').close();toast('Mode pengembang dimatikan.');};
+    $('#planApply').onclick=async()=>{
+      const text=$('#planText').value,date=window.FormLangsir.date();
+      if(!text.trim())return toast('Tempel dulu daftar rencana jalurnya.');
+      const r=window.FormLangsir.applyPlan(text);renderPlanReport(r);
+      try{localStorage.setItem(KEY_PLAN+date,text);}catch{}
+      if(REMOTE&&sync.state!=='offline'){
+        try{await api({action:'plan',password:sess.get(KEY_PASS),date,text});toast(`Rencana jalur ${date}: ${r.selected} KA dicentang, ${r.filled} jalur terisi. Tersinkron ke semua PC.`);}
+        catch(err){if(err.status===401)return lostSession();toast(`Jalur terisi di PC ini, tapi gagal sinkron: ${err.message}`);}
+      }else toast(`Rencana jalur ${date}: ${r.selected} KA dicentang, ${r.filled} jalur terisi (PC ini saja).`);
+    };
 
     // Sesi lama (sebelum fitur sinkron) tanpa password tersimpan: minta masuk ulang.
     if(REMOTE&&isOn()&&!sess.get(KEY_PASS))setMode(false);else setMode(isOn());
     syncDatalists();renderSync();pull(true);
+    window.FormLangsir?.syncPlanFromServer?.();
     window.addEventListener('focus',()=>pull(false));
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull(false);});
   }
