@@ -1,11 +1,13 @@
 (() => {
   'use strict';
   // Mode Pengembang: kelola daftar petugas.
-  // Password disimpan sebagai hash SHA-256, bukan teks biasa.
-  // Catatan: aplikasi ini berjalan tanpa server, jadi password ini hanya
-  // mencegah perubahan tidak sengaja, bukan pengamanan penuh.
+  // Saat dibuka dari situs (https), daftar petugas dan password disimpan di server
+  // (Netlify Function /api/devmode) sehingga sinkron di semua PC. Password dicek di server.
+  // Saat dibuka dari file (file://) atau server tidak terjangkau, memakai penyimpanan
+  // browser seperti sebelumnya (tidak sinkron).
   const DEFAULT_HASH='8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'; // hash password awal; ganti lewat panel Mode Pengembang
-  const KEY_LIST='formLangsirPetugasV1',KEY_HASH='formLangsirDevHash',KEY_SESSION='formLangsirDevOn';
+  const KEY_LIST='formLangsirPetugasV1',KEY_HASH='formLangsirDevHash',KEY_SESSION='formLangsirDevOn',KEY_PASS='formLangsirDevPass',KEY_RESET='formLangsirDevResetAt';
+  const API='/api/devmode',REMOTE=/^https?:$/.test(location.protocol);
   const ROLES=[['SCHOWING','Schowing','staffSchowing'],['PLR','PLR','staffPlr'],['MAS','Masinis','staffMas'],['PAP','PAP / PPKA','staffPap']];
   const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,11 +34,48 @@
     return sha256Fallback(str);
   }
   const currentHash=()=>{try{return localStorage.getItem(KEY_HASH)||DEFAULT_HASH;}catch{return DEFAULT_HASH;}};
-  function loadList(){try{const saved=JSON.parse(localStorage.getItem(KEY_LIST));if(Array.isArray(saved))return saved;}catch{}return (window.PETUGAS_DEFAULT||[]).map(p=>({...p}));}
-  function saveList(list){localStorage.setItem(KEY_LIST,JSON.stringify(list));}
+  const defaults=()=>(window.PETUGAS_DEFAULT||[]).map(p=>({...p}));
+  const hasLocal=()=>{try{const v=JSON.parse(localStorage.getItem(KEY_LIST));return Array.isArray(v);}catch{return false;}};
+  function loadList(){try{const saved=JSON.parse(localStorage.getItem(KEY_LIST));if(Array.isArray(saved))return saved;}catch{}return defaults();}
+  function saveList(list){try{localStorage.setItem(KEY_LIST,JSON.stringify(list));}catch{}}
   let list=loadList();
-  const isOn=()=>{try{return sessionStorage.getItem(KEY_SESSION)==='1';}catch{return false;}};
+  const sess={get:k=>{try{return sessionStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{sessionStorage.setItem(k,v);}catch{}},del:k=>{try{sessionStorage.removeItem(k);}catch{}}};
+  const isOn=()=>sess.get(KEY_SESSION)==='1';
   const personText=p=>p.nipp?`${p.name} / ${p.nipp}`:p.name;
+
+  // ---- Sinkron server ----
+  const sync={state:REMOTE?'memuat':'lokal',updatedAt:null,pendingUpload:false};
+  const fmtTime=iso=>{try{return new Date(iso).toLocaleString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return iso;}};
+  function renderSync(){
+    const el=$('#devSync');if(!el)return;
+    const t={memuat:'Menghubungkan ke server…',sinkron:`Tersinkron ke semua PC${sync.updatedAt?` · terakhir diubah ${fmtTime(sync.updatedAt)}`:''}`,offline:'Server tidak terjangkau: perubahan hanya tersimpan di PC ini.',lokal:'Dibuka dari file: daftar hanya tersimpan di PC ini (tidak sinkron).'}[sync.state];
+    el.textContent=t+(sync.pendingUpload?' · Daftar di PC ini belum ada di server: klik "Simpan daftar" untuk mengunggah.':'');
+    el.className='dev-sync '+sync.state;
+  }
+  // Terapkan data server: daftar server menang. Jika server belum pernah diisi,
+  // daftar lama di PC ini dipertahankan (bisa diunggah dengan Simpan).
+  function applyServer(data){
+    sync.updatedAt=data.updatedAt||null;sync.state='sinkron';
+    let lastReset=null;try{lastReset=localStorage.getItem(KEY_RESET);}catch{}
+    if(Array.isArray(data.petugas)){list=data.petugas.map(p=>({...p}));saveList(list);sync.pendingUpload=false;}
+    else if(data.resetAt&&data.resetAt!==lastReset){try{localStorage.removeItem(KEY_LIST);localStorage.removeItem(KEY_HASH);localStorage.setItem(KEY_RESET,data.resetAt);}catch{}list=defaults();sync.pendingUpload=false;if(isOn()&&!$('#devPanel')?.open)setMode(false);}
+    else{list=loadList();sync.pendingUpload=hasLocal()&&list.length>0;}
+    syncDatalists();renderSync();
+  }
+  async function api(payload){
+    const res=await fetch(API,payload?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),cache:'no-store'}:{cache:'no-store'});
+    let data={};try{data=await res.json();}catch{}
+    if(!res.ok){const err=new Error(data.error||`Server ${res.status}`);err.status=res.status;throw err;}
+    return data;
+  }
+  let lastPull=0;
+  async function pull(force){
+    if(!REMOTE||(!force&&Date.now()-lastPull<30000))return;
+    if($('#devPanel')?.open)return; // jangan menimpa isian yang sedang diedit
+    lastPull=Date.now();
+    try{applyServer(await api());}catch{sync.state='offline';renderSync();}
+  }
+  function lostSession(){setMode(false);$('#devPanel').open&&$('#devPanel').close();toast('Password mode pengembang sudah diganti atau direset dari PC lain. Silakan masuk lagi.');}
 
   function syncDatalists(){
     for(const [role,,inputId] of ROLES){
@@ -46,52 +85,87 @@
       dl.innerHTML=list.filter(p=>p.role===role&&p.name).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(personText(p))}"></option>`).join('');
     }
   }
-  function toast(msg){const el=$('#toast');if(!el)return alert(msg);el.textContent=msg;el.className='toast';el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3500);}
+  function toast(msg){const el=$('#toast');if(!el)return alert(msg);el.textContent=msg;el.className='toast';el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,4000);}
 
   function renderPanel(){
     const roleOpts=cur=>ROLES.map(([v,l])=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`).join('');
     $('#devRows').innerHTML=list.length?list.map((p,i)=>`<tr data-i="${i}"><td><select data-f="role">${roleOpts(p.role)}</select></td><td><input data-f="name" value="${esc(p.name)}" placeholder="Nama petugas"></td><td><input data-f="nipp" value="${esc(p.nipp)}" placeholder="NIPP" inputmode="numeric"></td><td><button type="button" class="danger-text" data-del="${i}" title="Hapus">Hapus</button></td></tr>`).join(''):'<tr><td colspan="4" class="dev-empty">Belum ada petugas. Klik "+ Tambah petugas".</td></tr>';
     const counts=ROLES.map(([v,l])=>`${l}: ${list.filter(p=>p.role===v).length}`).join(' · ');
     $('#devCount').textContent=`${list.length} petugas · ${counts}`;
+    renderSync();
   }
   function readRows(){
     $$('#devRows tr[data-i]').forEach(tr=>{const p=list[+tr.dataset.i];$$('[data-f]',tr).forEach(el=>p[el.dataset.f]=el.value.trim());});
   }
-  function setMode(on){
-    try{on?sessionStorage.setItem(KEY_SESSION,'1'):sessionStorage.removeItem(KEY_SESSION);}catch{}
+  function setMode(on,password){
+    if(on){sess.set(KEY_SESSION,'1');if(password!=null)sess.set(KEY_PASS,password);}else{sess.del(KEY_SESSION);sess.del(KEY_PASS);}
     $('#devBadge').textContent=on?'Mode Pengembang (aktif)':'Mode Pengembang';$('#devBadge').classList.toggle('on',on);
   }
-  function openPanel(){list=loadList();renderPanel();$('#devPanel').showModal();}
+  async function openPanel(){
+    // Cek ulang sesi ke server: password bisa saja sudah diganti/di-reset dari PC lain.
+    if(REMOTE&&sync.state!=='offline'){
+      try{applyServer(await api({action:'login',password:sess.get(KEY_PASS)}));}
+      catch(err){if(err.status===401){lostSession();return requestDev();}sync.state='offline';}
+    }
+    else if(!REMOTE)list=loadList();
+    renderPanel();$('#devPanel').showModal();
+  }
   function requestDev(){
     if(isOn())return openPanel();
     $('#devPassword').value='';$('#devError').hidden=true;$('#devLogin').showModal();setTimeout(()=>$('#devPassword').focus(),50);
   }
   function download(name,text,type='text/javascript'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);}
+  async function localLogin(pw){return await sha256(pw)===currentHash();}
 
   function init(){
     $('#devBadge').onclick=requestDev;
 
     $('#devLoginForm').onsubmit=async e=>{e.preventDefault();
-      if(await sha256($('#devPassword').value)===currentHash()){$('#devLogin').close();setMode(true);toast('Mode pengembang aktif.');openPanel();}
+      const pw=$('#devPassword').value,btn=$('#devLoginForm button.primary');btn.disabled=true;
+      let ok=false,offline=false;
+      try{
+        if(REMOTE){try{const data=await api({action:'login',password:pw});applyServer(data);ok=true;}catch(err){if(err.status===401)ok=false;else{offline=true;sync.state='offline';ok=await localLogin(pw);}}}
+        else ok=await localLogin(pw);
+      }finally{btn.disabled=false;}
+      if(ok){$('#devLogin').close();setMode(true,pw);toast(offline?'Mode pengembang aktif (offline, tidak sinkron).':'Mode pengembang aktif.');openPanel();}
       else{$('#devError').hidden=false;$('#devPassword').select();}};
     $$('[data-dev-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
     $('#devAdd').onclick=()=>{readRows();list.push({role:'SCHOWING',name:'',nipp:''});renderPanel();const last=$$('#devRows [data-f="name"]').pop();last?.focus();};
     $('#devRows').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;readRows();const p=list[+b.dataset.del];if(p.name&&!confirm(`Hapus ${p.name}?`))return;list.splice(+b.dataset.del,1);renderPanel();};
-    $('#devSave').onclick=()=>{readRows();list=list.filter(p=>p.name);saveList(list);syncDatalists();renderPanel();toast('Daftar petugas disimpan.');};
+    $('#devSave').onclick=async()=>{readRows();list=list.filter(p=>p.name);
+      if(REMOTE&&sync.state!=='offline'){
+        try{applyServer(await api({action:'save',password:sess.get(KEY_PASS),petugas:list}));renderPanel();return toast('Daftar petugas disimpan dan tersinkron ke semua PC.');}
+        catch(err){if(err.status===401)return lostSession();if(err.status)return toast('Gagal menyimpan: '+err.message);sync.state='offline';}
+      }
+      saveList(list);syncDatalists();renderPanel();toast(REMOTE?'Server tidak terjangkau: daftar disimpan di PC ini saja.':'Daftar petugas disimpan di PC ini.');};
     $('#devExport').onclick=()=>{readRows();const clean=list.filter(p=>p.name);
       download('petugas.js',`// Daftar petugas bawaan. Dibuat dari Mode Pengembang ${new Date().toLocaleString('id-ID')}.\n// role: SCHOWING | PLR | MAS | PAP\nwindow.PETUGAS_DEFAULT = ${JSON.stringify(clean,null,2)};\n`);
-      toast('petugas.js diunduh. Ganti file petugas.js di repo agar berlaku di semua komputer.');};
+      toast('petugas.js diunduh (cadangan).');};
     $('#devImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const text=await f.text(),json=JSON.parse(text.slice(text.indexOf('['),text.lastIndexOf(']')+1));
       if(!Array.isArray(json))throw new Error('format');list=json.filter(p=>p&&p.name).map(p=>({role:ROLES.some(r=>r[0]===p.role)?p.role:'SCHOWING',name:String(p.name),nipp:String(p.nipp||'')}));renderPanel();toast(`${list.length} petugas dimuat. Klik Simpan untuk menerapkan.`);}
       catch{toast('File tidak dikenali. Pakai petugas.js hasil unduhan.');}e.target.value='';};
     $('#devPassForm').onsubmit=async e=>{e.preventDefault();const a=$('#devNewPass').value,b=$('#devNewPass2').value;
       if(a.length<4)return toast('Password minimal 4 karakter.');if(a!==b)return toast('Konfirmasi password tidak sama.');
-      localStorage.setItem(KEY_HASH,await sha256(a));$('#devNewPass').value=$('#devNewPass2').value='';toast('Password mode pengembang diganti (berlaku di browser ini).');};
-    $('#devReset').onclick=()=>{if(!confirm('Kembalikan daftar petugas ke isi petugas.js bawaan?'))return;localStorage.removeItem(KEY_LIST);list=loadList();renderPanel();syncDatalists();toast('Daftar petugas dikembalikan ke bawaan.');};
+      if(REMOTE&&sync.state!=='offline'){
+        try{applyServer(await api({action:'password',password:sess.get(KEY_PASS),newPassword:a}));sess.set(KEY_PASS,a);$('#devNewPass').value=$('#devNewPass2').value='';return toast('Password mode pengembang diganti untuk semua PC.');}
+        catch(err){if(err.status===401)return lostSession();return toast('Gagal mengganti password: '+err.message);}
+      }
+      localStorage.setItem(KEY_HASH,await sha256(a));$('#devNewPass').value=$('#devNewPass2').value='';toast('Password mode pengembang diganti (hanya di PC ini).');};
+    $('#devReset').onclick=async()=>{
+      if(!confirm('Reset Mode Pengembang?\n\n• Daftar petugas di SEMUA PC kembali ke bawaan (petugas.js).\n• Password kembali ke password awal.\n\nTindakan ini tidak bisa dibatalkan.'))return;
+      if(REMOTE&&sync.state!=='offline'){
+        try{applyServer(await api({action:'reset',password:sess.get(KEY_PASS)}));}
+        catch(err){if(err.status===401)return lostSession();return toast('Gagal reset: '+err.message);}
+      }else{try{localStorage.removeItem(KEY_LIST);localStorage.removeItem(KEY_HASH);}catch{}list=defaults();syncDatalists();}
+      setMode(false);$('#devPanel').close();toast('Mode pengembang direset: daftar petugas kembali ke bawaan dan password kembali ke password awal. Segera ganti password.');};
     $('#devExit').onclick=()=>{setMode(false);$('#devPanel').close();toast('Mode pengembang dimatikan.');};
 
-    setMode(isOn());syncDatalists();
+    // Sesi lama (sebelum fitur sinkron) tanpa password tersimpan: minta masuk ulang.
+    if(REMOTE&&isOn()&&!sess.get(KEY_PASS))setMode(false);else setMode(isOn());
+    syncDatalists();renderSync();pull(true);
+    window.addEventListener('focus',()=>pull(false));
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull(false);});
   }
   document.readyState==='loading'?document.addEventListener('DOMContentLoaded',init):init();
 })();

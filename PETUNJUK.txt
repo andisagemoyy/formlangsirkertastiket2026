@@ -165,3 +165,16 @@ TAB LANGSIR KRL
 - Pola tetap (tidak perlu isi jalur): cukup centang lalu cetak. Kalimat perintah:
   "2263 LANGSIR KRL DARI JALUR VII KE L144." Sinyal dan wesel diisi tangan.
 - Daftar dan pola KRL ada di database.js (KA_KRL).
+
+MODE PENGEMBANG (SINKRON SEMUA PC)
+- Saat situs dibuka dari internet (netlify.app), daftar petugas dan password
+  Mode Pengembang disimpan di server dan otomatis sinkron ke semua PC.
+- Simpan daftar di satu PC, lalu buka situs di PC lain: daftar langsung sama.
+  Pilihan nama petugas di form juga ikut sinkron untuk semua pengguna.
+- Ganti password berlaku untuk semua PC.
+- "Reset Mode Pengembang": daftar petugas di semua PC kembali ke bawaan
+  (petugas.js) dan password kembali ke password awal. Segera ganti password.
+- Dibuka dari file di PC (tanpa internet): tetap jalan, tapi hanya tersimpan
+  di PC itu (tidak sinkron).
+- Server: netlify/functions/devmode.mjs dan netlify/devmode-core.mjs
+  (penyimpanan Netlify Blobs "mode-pengembang").

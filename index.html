@@ -140,12 +140,16 @@
   </dialog>
 
   <dialog id="devPanel" class="dev-panel">
-    <div class="dialog-head"><div><p class="eyebrow">MODE PENGEMBANG</p><h2>Kelola petugas</h2><p id="devCount" class="dev-count"></p></div><button type="button" class="close" data-dev-close>×</button></div>
+    <div class="dialog-head"><div><p class="eyebrow">MODE PENGEMBANG</p><h2>Kelola petugas</h2><p id="devCount" class="dev-count"></p><p id="devSync" class="dev-sync"></p></div><button type="button" class="close" data-dev-close>×</button></div>
     <div class="dev-table-wrap"><table class="dev-table"><thead><tr><th>Jabatan</th><th>Nama</th><th>NIPP</th><th></th></tr></thead><tbody id="devRows"></tbody></table></div>
     <div class="dev-actions spread"><button type="button" id="devAdd" class="ghost">+ Tambah petugas</button><button type="button" id="devSave" class="primary">Simpan daftar</button></div>
-    <details class="dev-more"><summary>Ekspor / impor</summary>
-      <p>Daftar tersimpan di browser ini. Unduh <b>petugas.js</b> lalu ganti file di repo supaya berlaku di semua komputer.</p>
-      <div class="dev-actions"><button type="button" id="devExport" class="ghost">Unduh petugas.js</button><label class="ghost dev-file">Muat petugas.js<input id="devImport" type="file" accept=".js,.json" hidden></label><button type="button" id="devReset" class="danger-text">Kembalikan ke bawaan</button></div>
+    <details class="dev-more"><summary>Cadangan (ekspor / impor)</summary>
+      <p>Daftar petugas tersinkron otomatis ke semua PC. Unduh <b>petugas.js</b> sebagai cadangan, atau muat cadangan lalu klik Simpan.</p>
+      <div class="dev-actions"><button type="button" id="devExport" class="ghost">Unduh petugas.js</button><label class="ghost dev-file">Muat petugas.js<input id="devImport" type="file" accept=".js,.json" hidden></label></div>
+    </details>
+    <details class="dev-more"><summary>Reset mode pengembang</summary>
+      <p>Mengembalikan daftar petugas di <b>semua PC</b> ke bawaan dan password ke password awal.</p>
+      <div class="dev-actions"><button type="button" id="devReset" class="danger-text">Reset Mode Pengembang</button></div>
     </details>
     <details class="dev-more"><summary>Ganti password</summary>
       <form id="devPassForm" class="dev-pass"><input id="devNewPass" type="password" placeholder="Password baru (min. 4)" autocomplete="new-password"><input id="devNewPass2" type="password" placeholder="Ulangi password baru" autocomplete="new-password"><button class="ghost">Ganti</button></form>

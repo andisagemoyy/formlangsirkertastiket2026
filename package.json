@@ -1,0 +1,8 @@
+{
+  "name": "form-langsir-jakk",
+  "private": true,
+  "description": "Form Langsir JAKK. Situs statis + fungsi Netlify untuk sinkron Mode Pengembang.",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}
