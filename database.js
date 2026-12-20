@@ -225,10 +225,18 @@ window.KA_NATARU = [
   { type: "R", code: "R75F", name: "BOROBUDUR", relasi: "LPN-GMR", time: "14:21", dao: "14:34" },
   { type: "L", code: "L76F", name: "BOROBUDUR", relasi: "GMR-LPN", time: "15:44", jakk: "16:33", ket: "LD" },
   { type: "L", code: "L80F", name: "GAJAYANA FAKULTATIF", relasi: "GMR-ML", time: "22:41", jakk: "23:35", ket: "LD" },
-  /* KA Tambahan Gambir-Yogyakarta. Jam langsir JAKK belum ada: time dikosongkan ("")
-   * sehingga tampil di bagian "JAM BELUM ADA". Isi time/dao/jakk/ket bila sudah ada. */
-  { type: "R", code: "R7005", name: "TAMBAHAN YK-GMR", relasi: "YK-GMR", time: "", dao: "-" },
-  { type: "L", code: "L7006", name: "TAMBAHAN GMR-YK", relasi: "GMR-YK", time: "", jakk: "-", ket: "-" }
+  /* Jam PERKIRAAN dari Pantauan Stamformasi Daop 1 tanggal 20-12-2026 (stabling DAO).
+   * PDF hanya memuat jam di Gambir, jadi jam JAKK dihitung dari selisih rata-rata
+   * 26 KA reguler: datang JAKK = datang GMR + 25 menit, tiba DAO = datang JAKK + 13,
+   * brkt JAKK = brkt GMR - 25 menit, dinas lok = brkt JAKK - 60 menit.
+   * Ganti dengan jam GAPEKA/maklumat bila sudah ada, lalu hapus "perkiraan: true". */
+  // 7005 datang GMR 17:01 -> dinas keluar sebagai 7006 (brkt GMR 22:50)
+  { type: "R", code: "R7005", name: "TAMBAHAN YK-GMR", relasi: "YK-GMR", time: "17:26", dao: "17:39", perkiraan: true },
+  { type: "L", code: "L7006", name: "TAMBAHAN GMR-YK", relasi: "GMR-YK", time: "21:25", jakk: "22:25", ket: "-", perkiraan: true },
+  // 7001 datang GMR 14:56 -> rangkaian keluar sebagai KA 80F Gajayana Fakultatif
+  { type: "R", code: "R7001", name: "KA PNP TAMBAHAN", relasi: "EX KA 7001 (JADI 80F)", time: "15:21", dao: "15:34", perkiraan: true },
+  // 7002 Sembrani Tambahan brkt GMR 14:30, rangkaian ex KA 79F
+  { type: "L", code: "L7002", name: "SEMBRANI TAMBAHAN", relasi: "GMR-SBI", time: "13:05", jakk: "14:05", ket: "-", perkiraan: true }
 ];
 
 /*
