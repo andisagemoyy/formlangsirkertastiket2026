@@ -38,7 +38,10 @@
     });
     source=source.replace(/<rowBreaks\b[^>]*>[\s\S]*?<\/rowBreaks>/g,'');
     const breaks=[];
-    for(let id=52;id<endRow;id+=52)breaks.push(`<brk id="${id}" man="true" max="16383" min="0"/>`);
+    /* Tiap lembar = baris 52k+2 s.d. 52k+53 (lembar 1 mulai baris 1): form atas, jeda, form bawah,
+     * baris kosong penutup. Dengan batas di baris 53, 105, ... semua lembar mulai tepat dari
+     * baris pertama form, sehingga letak form sama di setiap lembar (lihat alignHalves). */
+    for(let id=53;id<endRow;id+=52)breaks.push(`<brk id="${id}" man="true" max="16383" min="0"/>`);
     if(breaks.length){
       const block=`<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.join('')}</rowBreaks>`;
       source=source.replace(/<drawing\b/,`${block}<drawing`);
@@ -132,6 +135,48 @@
         if(height>=20)sheet=setRowHeight(sheet,row,Math.round(height*MOVEMENT_ROW_SCALE*100)/100);
       }
     }
+    return sheet;
+  }
+
+  /*
+   * Kertas Letter dibelah dua di tengah (5,5 inci). Supaya tumpukan kertas bisa dipotong
+   * sekaligus, setiap lembar harus persis sama:
+   * - semua form memakai tinggi baris form 1 (form bawah tidak lagi lebih pendek);
+   * - form atas berada di tengah setengah lembar bagian atas, form bawah di tengah setengah
+   *   lembar bagian bawah, dengan jarak dari garis potong yang sama;
+   * - lembar ke-2 dst. tidak lagi bergeser satu baris kosong dibanding lembar 1.
+   */
+  const PAGE_HEIGHT_PT=792,HALF_PT=PAGE_HEIGHT_PT/2,PAD_ROW_PT=15,FORM_SCALE=72;
+  /* Seperti setRowHeight, tetapi membuat baris kosong bila baris itu belum ada di template. */
+  function forceRowHeight(sheet,row,height){
+    if(new RegExp(`<row\\s+[^>]*\\br="${row}"`).test(sheet))return setRowHeight(sheet,row,height);
+    const tag=`<row r="${row}" ht="${height}" customHeight="true"/>`;
+    let placed=false;
+    sheet=sheet.replace(/<row\s+[^>]*\br="(\d+)"[^>]*>/g,(m,r)=>{if(!placed&&Number(r)>row){placed=true;return tag+m;}return m;});
+    return placed?sheet:sheet.replace('</sheetData>',tag+'</sheetData>');
+  }
+  function alignHalves(sheet,count,formStart){
+    const heights=new Map([...sheet.matchAll(/<row\s+[^>]*>/g)].map(([tag])=>[Number(tag.match(/\br="(\d+)"/)?.[1]),Number(tag.match(/\bht="([\d.]+)"/)?.[1]||15)]));
+    /* Skala sama untuk 1 form maupun banyak form, supaya ukuran dan letak form selalu sama. */
+    sheet=sheet.replace(/(<pageSetup\b[^>]*\bscale=")\d+"/,`$1${FORM_SCALE}"`);
+    const scale=FORM_SCALE/100;
+    const model=[];for(let r=1;r<=25;r++)model[r]=heights.get(r)||15;
+    const formPt=model.slice(1).reduce((a,b)=>a+b,0);
+    for(let index=1;index<count;index++){
+      const start=formStart(index);
+      for(let r=1;r<=25;r++)sheet=forceRowHeight(sheet,start+r,model[r]);
+    }
+    /* Jarak antara awal form atas dan awal form bawah = setengah tinggi kertas (sebelum skala). */
+    const gap=Math.round((HALF_PT/scale-formPt)*100)/100;
+    if(count>1)sheet=forceRowHeight(sheet,26,PAD_ROW_PT);
+    for(let index=1;index<count;index+=2){
+      const row=formStart(index);
+      sheet=forceRowHeight(sheet,row,index===1?Math.round((gap-PAD_ROW_PT)*100)/100:gap);
+      if(index+1<count)sheet=forceRowHeight(sheet,formStart(index+1),PAD_ROW_PT);
+    }
+    /* Margin atas: form ditaruh di tengah setengah lembar. */
+    const top=Math.max(0.2,(HALF_PT-formPt*scale)/2/72);
+    sheet=sheet.replace(/<pageMargins\b[^>]*\/>/,tag=>tag.replace(/\btop="[^"]*"/,`top="${top.toFixed(4)}"`).replace(/\bheader="[^"]*"/,'header="0.1"').replace(/\bfooter="[^"]*"/,'footer="0.1"'));
     return sheet;
   }
 
@@ -237,6 +282,7 @@
       sheet=normalizeRowHeights(sheet,orders.length,index=>this.formStart(index));
       orders.forEach((_,index)=>{sheet=fixHeaderRow(sheet,6+this.formStart(index));});
       sheet=compressMovementRows(sheet,orders.length,index=>this.formStart(index));
+      sheet=alignHalves(sheet,orders.length,index=>this.formStart(index));
       archive.file('xl/worksheets/sheet1.xml',sheet);
       const drawingFile=archive.file('xl/drawings/drawing1.xml');
       if(drawingFile)archive.file('xl/drawings/drawing1.xml',normalizeDrawing(trimDrawing(await drawingFile.async('string'),orders.length)));

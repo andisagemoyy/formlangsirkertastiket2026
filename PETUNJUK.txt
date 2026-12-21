@@ -87,16 +87,17 @@ merge, logo, dan format form asli dipertahankan. Ukuran halaman adalah Letter
 8,5 × 11 inci dengan orientasi Portrait.
 
 Ekspor form terpilih dibuat memanjang ke bawah dalam satu sheet bernama
-"Form Langsir". Dua form utuh ditempatkan pada setiap lembar Letter dan batas
-halamannya sudah diatur tepat setelah form kedua agar baris kosong pemisah tidak
-mendorong ekor form ke lembar berikutnya. Skala cetak dibuat 72% untuk
-menyisakan area aman printer Epson LX-310. Contoh: 2 form menjadi 1 lembar,
-6 form menjadi 3 lembar. Jika jumlah form ganjil, form terakhir tetap berada
-pada bagian atas halaman.
+"Form Langsir". Dua form ditempatkan pada setiap lembar Letter: satu di setengah
+atas dan satu di setengah bawah. Garis potong tepat di tengah kertas (5,5 inci)
+dan tidak mengenai form. Letak form SAMA PERSIS di semua lembar, jadi tumpukan
+kertas bisa dipotong sekaligus. Setiap form berada di tengah potongannya.
+Skala cetak 72% (juga untuk satu form), aman untuk printer Epson LX-310.
+Contoh: 2 form menjadi 1 lembar, 6 form menjadi 3 lembar. Jika jumlah form
+ganjil, form terakhir berada di setengah atas dan setengah bawah kosong.
 
-Jika hanya satu nomor yang dicentang, file secara fisik hanya berisi satu form.
-Form ditempatkan pada setengah bagian paling atas lembar Letter dan setengah
-bagian bawah sengaja dikosongkan agar kertas dapat dipotong dua.
+Jika hanya satu nomor yang dicentang, file secara fisik hanya berisi satu form,
+di setengah atas lembar Letter dengan letak yang sama seperti form atas pada
+cetakan banyak form.
 
 PENGATURAN PRINTER
 - Paper Size: Letter / Letter 8.5 × 11 inch.
