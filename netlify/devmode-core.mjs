@@ -1,7 +1,7 @@
 // Logika server Mode Pengembang (dipakai netlify/functions/devmode.mjs).
 // Data disimpan di satu blob "state": { petugas, pass: { salt, hash }, updatedAt }.
 // - GET  : siapa saja boleh membaca daftar petugas (dipakai untuk pilihan nama di form).
-// - POST : login / simpan / ganti password / reset, semuanya wajib password.
+// - POST : draft / plan tanpa password; login / save / password / reset wajib password.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export const DEFAULT_HASH = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'; // SHA-256 password awal
@@ -9,6 +9,8 @@ const KEY = 'state';
 const ROLES = ['SCHOWING', 'PLR', 'MAS', 'PAP'];
 const MAX_BODY = 200_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Tulis tanpa password dibatasi ke tanggal yang wajar agar penyimpanan tidak bisa dipenuhi sembarangan.
+const dateOk = d => DATE.test(d || '') && Math.abs(Date.parse(d) - Date.now()) < 400 * 86400_000;
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
@@ -81,8 +83,32 @@ export async function handle(req, store) {
   let body;
   try { body = JSON.parse(text); } catch { return json({ error: 'Format data salah.' }, 400); }
 
+  // Tanpa password: isian form (draf autosave) dan rencana jalur per tanggal.
+  if (body?.action === 'plan') {
+    // Rencana jalur per tanggal (teks tempelan). Teks kosong = hapus rencana tanggal itu.
+    if (!dateOk(body.date)) return json({ error: 'Tanggal tidak valid.' }, 400);
+    const planText = String(body.text ?? '').slice(0, 20_000);
+    if (!planText.trim()) { await store.delete(`plan/${body.date}`); return json({ ok: true, plan: null }); }
+    const plan = { text: planText, updatedAt: new Date().toISOString() };
+    await store.setJSON(`plan/${body.date}`, plan);
+    return json({ ok: true, plan });
+  }
+  if (body?.action === 'draft') {
+    // Autosave: kirim perubahan (boleh kosong), terima isi draf terbaru.
+    if (!dateOk(body.date)) return json({ error: 'Tanggal tidak valid.' }, 400);
+    const entries = cleanChanges(body.changes ?? {});
+    if (!entries) return json({ error: 'Data draf tidak valid.' }, 400);
+    const [dated, common] = await Promise.all([
+      mergeDraft(store, `draft/${body.date}`, entries.filter(([k]) => !k.startsWith('nat|'))),
+      mergeDraft(store, 'draft/umum', entries.filter(([k]) => k.startsWith('nat|')))
+    ]);
+    if (!dated || !common) return json({ error: 'Server sibuk, coba lagi.' }, 503);
+    return json({ ok: true, items: { ...dated, ...common } });
+  }
+
+  // Dengan password: daftar petugas, ganti password, reset.
   const state = await readState(store);
-  if (!checkPassword(state, body.password)) {
+  if (!checkPassword(state, body?.password)) {
     await sleep(800); // memperlambat tebakan password
     return json({ error: 'Password salah.' }, 401);
   }
@@ -104,27 +130,6 @@ export async function handle(req, store) {
       const next = { ...state, pass: { salt: salt.toString('hex'), hash: scryptSync(pw, salt, 32).toString('hex') }, updatedAt: now };
       await store.setJSON(KEY, next);
       return json({ ok: true, ...publicView(next) });
-    }
-    case 'plan': {
-      // Rencana jalur per tanggal (teks tempelan). Teks kosong = hapus rencana tanggal itu.
-      if (!DATE.test(body.date || '')) return json({ error: 'Tanggal tidak valid.' }, 400);
-      const planText = String(body.text ?? '').slice(0, 20_000);
-      if (!planText.trim()) { await store.delete(`plan/${body.date}`); return json({ ok: true, plan: null }); }
-      const plan = { text: planText, updatedAt: now };
-      await store.setJSON(`plan/${body.date}`, plan);
-      return json({ ok: true, plan });
-    }
-    case 'draft': {
-      // Autosave: kirim perubahan (boleh kosong), terima isi draf terbaru. Wajib password.
-      if (!DATE.test(body.date || '')) return json({ error: 'Tanggal tidak valid.' }, 400);
-      const entries = cleanChanges(body.changes ?? {});
-      if (!entries) return json({ error: 'Data draf tidak valid.' }, 400);
-      const [dated, common] = await Promise.all([
-        mergeDraft(store, `draft/${body.date}`, entries.filter(([k]) => !k.startsWith('nat|'))),
-        mergeDraft(store, 'draft/umum', entries.filter(([k]) => k.startsWith('nat|')))
-      ]);
-      if (!dated || !common) return json({ error: 'Server sibuk, coba lagi.' }, 503);
-      return json({ ok: true, items: { ...dated, ...common } });
     }
     case 'reset':
       // Kembali ke awal: daftar petugas bawaan (petugas.js) dan password awal.

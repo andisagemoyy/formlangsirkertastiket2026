@@ -30,9 +30,8 @@
   }
   const parse=changes=>Object.fromEntries(Object.entries(changes).map(([k,v])=>[k,v===null?null:JSON.parse(v)]));
   function later(ms,force=false){clearTimeout(timer);timer=setTimeout(()=>{if(!ctx)return;ctx.ready?push(force):start();},ms);}
-  function failed(c,err){
+  function failed(c){
     if(c!==ctx)return;
-    if(err.status===401){window.DevMode.lostSession();return;}
     status('Belum tersimpan ke server · tersimpan di perangkat ini, dicoba lagi otomatis','bad');later(RETRY,true);
   }
 
@@ -51,7 +50,7 @@
     write(KEY_SEL+c.date,D.selection());
     status('Memuat isian dari server…');
     let items;
-    try{items=(await window.DevMode.draft(c.date,{})).items||{};}catch(err){return failed(c,err);}
+    try{items=(await window.DevMode.draft(c.date,{})).items||{};}catch(err){return failed(c);}
     if(c!==ctx)return;
     const server=strings(items),local=strings(D.collect(c.date)),dated=read(KEY_BASE+c.date),common=read(KEY_BASE+'umum'),take={};
     for(const k of Object.keys(server)){
@@ -78,7 +77,7 @@
     clearTimeout(timer);c.sending=true;if(count)status('Menyimpan…');
     let items;
     try{items=(await window.DevMode.draft(c.date,parse(changes),opts)).items||{};}
-    catch(err){c.sending=false;return failed(c,err);}
+    catch(err){c.sending=false;return failed(c);}
     c.sending=false;
     if(c!==ctx){Object.assign(c.base,changes);saveBase(c);return;}
     const server=strings(items),take={},local=strings(D.collect(c.date)),busy=D.busy();

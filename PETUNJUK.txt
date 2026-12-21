@@ -57,19 +57,19 @@ DATA KA GAPEKA 2026
 - Database sinyal dan wesel (LANGSIR_DB) tidak berubah dari versi sebelumnya.
 
 MODE PENGEMBANG (KELOLA PETUGAS)
-1. Klik tombol "Mode Pengembang" di kanan atas, lalu masukkan password.
+1. Klik tombol "Mode Pengembang" di kanan atas: langsung aktif tanpa password.
+   Klik sekali lagi untuk membuka panel rencana jalur dan petugas.
 2. Tambah, ubah, atau hapus petugas (jabatan, nama, NIPP), lalu klik
-   "Simpan daftar".
+   "Simpan daftar" dan masukkan password (sekali saja sampai tab ditutup).
 3. Nama petugas langsung muncul sebagai pilihan di kolom Schowing, PLR,
    Masinis, dan PAP/PPKA pada "Data petugas dan jam". Kolom tetap bisa diketik
    manual.
 4. Daftar tersimpan di browser komputer ini. Agar berlaku di semua komputer,
    buka "Ekspor / impor" → "Unduh petugas.js", lalu ganti file petugas.js di
    repo dengan file tersebut.
-5. Password bisa diganti di bagian "Ganti password" (berlaku di browser ini).
+5. Password hanya untuk daftar petugas, ganti password, dan reset. Isian form,
+   centang, rencana jalur, dan autosave bisa diubah siapa pun yang membuka situs.
 6. Mode tetap aktif sampai tab ditutup atau klik "Keluar mode pengembang".
-Catatan: aplikasi berjalan tanpa server, jadi password ini hanya mencegah
-perubahan tidak sengaja oleh petugas, bukan pengamanan penuh.
 
 PENYIMPANAN
 Isian disimpan otomatis di localStorage browser pada komputer yang dipakai.
@@ -206,5 +206,5 @@ AUTOSAVE (MODE PENGEMBANG)
   tanggal yang sama, lalu Cetak Form Terpilih.
 - Centang disimpan per tanggal dinas. Jendela "Isi jalur" tetap perlu ditekan Simpan.
 - Bila internet putus, isian tetap ada di perangkat dan dikirim lagi otomatis.
-- Daftar petugas di panel juga tersimpan otomatis tanpa klik "Simpan daftar".
+- Daftar petugas ikut tersimpan otomatis setelah password dimasukkan sekali.
 - Kode: autosave.js, dan aksi "draft" di netlify/devmode-core.mjs.
