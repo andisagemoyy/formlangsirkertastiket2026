@@ -43,8 +43,13 @@ CARA MENGGUNAKAN
 FORM TANPA JALUR
 Jika jalur belum diisi, kode kedua pergerakan tetap dicantumkan. Pasangan R
 menjadi L, sedangkan pasangan L Lok Dinas menjadi R. Posisi awal, posisi akhir,
-sinyal, dan wesel dikosongkan. Kolom perintah tetap menampilkan pola kalimat
-"NOMOR KA LANGSIR DARI JALUR     KE JALUR DAO" seperti contoh.
+sinyal, dan wesel dikosongkan. Kolom perintah tetap tercetak dengan jalur
+dibiarkan berupa spasi kosong untuk ditulis tangan:
+- Rangkaian (R): "R53 LANGSIR DARI JALUR      KE JALUR      DAO."
+  Pasangannya:   "L53 LANGSIR DARI JALUR      DAO KE JALUR      ."
+- Lok Dinas (L): "L54 LANGSIR DARI JALUR      KE JALUR      DAO, GANDENG JALUR      DAO."
+  Pasangannya:   "R54 LANGSIR DARI JALUR      DAO KE JALUR      ."
+Jalur yang sudah dipilih tetap tercetak; hanya yang kosong dibiarkan spasi.
 
 DATA KA GAPEKA 2026
 - 26 Langsir Rangkaian (R) dan 26 Lok Dinas (L), sumber: Jadwal KA Stasiun

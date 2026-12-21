@@ -120,7 +120,10 @@
   const serviceLabels=()=>DB.serviceTracks.map(label);
   const daoLabels=()=>DB.daoTracks.map(([key])=>label(key));
   const shortTrack=track=>String(track||'').replace(/^JAKK |^DAO /,'');
-  const blankMovement=code=>`${code} LANGSIR DARI JALUR    KE JALUR DAO.`;
+  /* Jalur yang belum diisi dicetak sebagai spasi kosong agar bisa ditulis tangan. */
+  const SPASI='      ';
+  const isi=track=>track?` ${shortTrack(track)} `:SPASI;
+  const blankMovement=code=>`${code} LANGSIR DARI JALUR${SPASI}KE JALUR${SPASI}DAO.`;
   const directRoute=(from,to)=>state.routes.find(r=>r.from===from&&r.to===to&&!r.via);
   function couplingRoute(from,entry,coupling){
     if(entry===coupling)return directRoute(from,coupling);
@@ -155,8 +158,9 @@
   }
   function stepsForR(code,input={}){
     const from=input.from||'',dao=input.dao||'',to=input.return||'',route1=directRoute(from,dao),route2=directRoute(dao,to);
-    const movement1=route1?`${code} LANGSIR DARI JALUR ${shortTrack(from)} KE JALUR ${shortTrack(dao)} DAO.`:blankMovement(code);
-    const movement2=route2?`${codePair(code)} LANGSIR DARI JALUR ${shortTrack(dao)} DAO KE JALUR ${shortTrack(to)}.`:blankMovement(codePair(code));
+    // Jalur kosong: "R53 LANGSIR DARI JALUR … KE JALUR … DAO." dan "L53 LANGSIR DARI JALUR … DAO KE JALUR … ."
+    const movement1=route1?`${code} LANGSIR DARI JALUR ${shortTrack(from)} KE JALUR ${shortTrack(dao)} DAO.`:`${code} LANGSIR DARI JALUR${isi(from)}KE JALUR${isi(dao)}DAO.`;
+    const movement2=route2?`${codePair(code)} LANGSIR DARI JALUR ${shortTrack(dao)} DAO KE JALUR ${shortTrack(to)}.`:`${codePair(code)} LANGSIR DARI JALUR${isi(dao)}DAO KE JALUR${isi(to)}.`;
     return [
       {train_code:code,route_id:route1?.id||'',from_track:route1?from:'',to_track:route1?dao:'',via:'',signals:route1?.signals.join(', ')||'',switches:route1?.switches.join(', ')||'',movement:movement1,verified:!!route1?.verified},
       {train_code:codePair(code),route_id:route2?.id||'',from_track:route2?dao:'',to_track:route2?to:'',via:'',signals:route2?.signals.join(', ')||'',switches:route2?.switches.join(', ')||'',movement:movement2,verified:!!route2?.verified}
@@ -164,9 +168,10 @@
   }
   function stepsForL(code,input={}){
     const from='JAKK VII',entry=input.entry||'',coupling=input.coupling||'',to=input.return||'',route1=couplingRoute(from,entry,coupling),route2=directRoute(coupling,to);
-    // Lok dinas selalu: dari jalur VII ke jalur x DAO, gandeng jalur x DAO (titik kosong bila belum diisi).
-    const movement1=route1?`${code} LANGSIR DARI JALUR VII KE JALUR ${shortTrack(entry)} DAO, GANDENG JALUR ${shortTrack(coupling)} DAO.`:`${code} LANGSIR DARI JALUR VII KE JALUR ${entry?shortTrack(entry):'   '} DAO, GANDENG JALUR ${coupling?shortTrack(coupling):'   '} DAO.`;
-    const movement2=route2?`${codePair(code)} LANGSIR DARI JALUR ${shortTrack(coupling)} DAO KE JALUR ${shortTrack(to)}.`:`${codePair(code)} LANGSIR DARI JALUR ${coupling?shortTrack(coupling):'   '} DAO KE JALUR ${to?shortTrack(to):'   '}.`;
+    // Lok dinas: dari jalur VII ke jalur x DAO, gandeng jalur x DAO.
+    // Jalur belum lengkap: "L54 LANGSIR DARI JALUR … KE JALUR … DAO, GANDENG JALUR … DAO." (jalur asal ikut dikosongkan).
+    const movement1=route1?`${code} LANGSIR DARI JALUR VII KE JALUR ${shortTrack(entry)} DAO, GANDENG JALUR ${shortTrack(coupling)} DAO.`:`${code} LANGSIR DARI JALUR${SPASI}KE JALUR${isi(entry)}DAO, GANDENG JALUR${isi(coupling)}DAO.`;
+    const movement2=route2?`${codePair(code)} LANGSIR DARI JALUR ${shortTrack(coupling)} DAO KE JALUR ${shortTrack(to)}.`:`${codePair(code)} LANGSIR DARI JALUR${isi(coupling)}DAO KE JALUR${isi(to)}.`;
     return [
       {train_code:code,route_id:route1?.id||'',from_track:route1?from:'',to_track:route1?coupling:'',via:'',signals:route1?.signals.join(', ')||'',switches:route1?.switches.join(', ')||'',movement:movement1,verified:!!route1?.verified},
       {train_code:codePair(code),route_id:route2?.id||'',from_track:route2?coupling:'',to_track:route2?to:'',via:'',signals:route2?.signals.join(', ')||'',switches:route2?.switches.join(', ')||'',movement:movement2,verified:!!route2?.verified}
@@ -261,7 +266,7 @@
   async function exportOrders(codes=selectedOrders()){
     if(!codes.length)return toast('Checklist dulu form yang ingin dicetak.');
     saveDuty();const date=$('#serviceDate').value,duty=currentDuty();
-    const prepared=codes.map(({code,type})=>{const saved=state.data.records[`${date}|${state.shift}|${type}|${code}`],blankSteps=type==='L'?stepsForL(code,{}):[{train_code:code,movement:blankMovement(code)},{train_code:codePair(code),movement:blankMovement(codePair(code))}],fresh=type==='K'?krlSteps(kaInfo(type,code)):saved?.input?currentSteps(code,type,saved.input):null,steps=fresh||[saved?.steps?.[0]||blankSteps[0],saved?.steps?.[1]||blankSteps[1]];return {...(saved||{}),date,shift:state.shift,type,code,steps,service_day:currentServiceDay(),service_date:date,start_time:startTimeFor(kaInfo(type,code))||duty.startTime||'',end_time:duty.endTime||'',staff:staff()};});
+    const prepared=codes.map(({code,type})=>{const saved=state.data.records[`${date}|${state.shift}|${type}|${code}`],blankSteps=type==='L'?stepsForL(code,{}):stepsForR(code,{}),fresh=type==='K'?krlSteps(kaInfo(type,code)):saved?.input?currentSteps(code,type,saved.input):null,steps=fresh||[saved?.steps?.[0]||blankSteps[0],saved?.steps?.[1]||blankSteps[1]];return {...(saved||{}),date,shift:state.shift,type,code,steps,service_day:currentServiceDay(),service_date:date,start_time:startTimeFor(kaInfo(type,code))||duty.startTime||'',end_time:duty.endTime||'',staff:staff()};});
     try{const bytes=await new window.XlsxTemplate(window.XLSX_TEMPLATES).export(prepared),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=prepared.length===1?`Form_Langsir_${prepared[0].code}_${date}.xlsx`:`Form_Langsir_${prepared.length}_Terpilih_${date}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${prepared.length} form terpilih dibuat menjadi ${Math.ceil(prepared.length/2)} lembar Letter.`);}catch(error){console.error(error);toast('Excel gagal dibuat: '+error.message);}
   }
   function clearShift(){const prefix=`${$('#serviceDate').value}|${state.shift}|`,count=Object.keys(state.data.records).filter(k=>k.startsWith(prefix)).length;if(!count)return toast('Belum ada isian pada tanggal ini.');if(!confirm(`Hapus ${count} isian pada tanggal ${$('#serviceDate').value}?`))return;for(const key of Object.keys(state.data.records))if(key.startsWith(prefix))delete state.data.records[key];saveData();render();toast('Isian tanggal ini dikosongkan.');}
