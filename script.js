@@ -26,7 +26,7 @@
   const state={shift:SHIFT,view:'ALL',formType:'R',hourFrom:0,hourTo:24,editing:'',data:loadData(),routes:[],selected:new Set()};
 
   function loadData(){let data;try{data=JSON.parse(localStorage.getItem(STORAGE));}catch{data=null;}data=data||{records:{},counters:{},duty:{}};if(!Array.isArray(data.nataru))data.nataru=[];return data;}
-  function saveData(){localStorage.setItem(STORAGE,JSON.stringify(state.data));}
+  function saveData(){localStorage.setItem(STORAGE,JSON.stringify(state.data));window.Autosave?.changed();}
   function localDate(){const d=new Date(),pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
   const dayNames=['MINGGU','SENIN','SELASA','RABU','KAMIS','JUMAT','SABTU'];
   function automaticDay(date=$('#serviceDate').value){if(!date)return '';const d=new Date(`${date}T00:00:00`);return Number.isNaN(d.getTime())?'':dayNames[d.getDay()];}
@@ -113,6 +113,7 @@
       const timeLabel=k.type==='R'?'DATANG':'LOK DINAS',extra=(k.type==='R'?`tiba DAO ${k.dao}`:`brkt JAKK ${k.jakk} · ${k.ket}`)+(hasTime(k)?` · mulai langsir ${startTimeFor(k)}`:'')+(k.perkiraan?' · jam perkiraan':'');
       return `${head}<article class="train-row ${record?'saved':''} ${checked?'selected':''}"><label class="form-check" title="Pilih ${esc(k.code)} untuk dicetak"><input type="checkbox" data-select-code="${esc(k.code)}" data-select-type="${k.type}" ${checked?'checked':''}><span></span></label><div class="train-time">${esc(hasTime(k)?k.time:'--:--')}<small>${timeLabel}</small></div><b class="train-code">${esc(k.code)}<span class="tag ${k.type==='R'?'r':''}">${k.type}</span>${k.nataru?'<span class="tag nataru">NATARU</span>':''}</b><div class="route-text"><span class="train-name">${esc(k.name)} · ${esc(k.relasi)} · ${esc(extra)}</span>${record?'<b>Sudah disimpan</b>':''}${describe(record)}</div><div class="row-actions"><button class="edit-route" data-code="${esc(k.code)}" data-type="${k.type}">${record?'Ubah jalur':'Isi jalur'}</button>${k.custom?`<button class="del-nataru" type="button" data-del-nataru="${esc(k.code)}">Hapus KA</button>`:''}</div></article>`;
     }).join(''):`<div class="empty-list">${state.view==='NATARU'&&!nataruAll().length?'Belum ada KA Nataru. Tekan + Tambah KA Nataru.':'Tidak ada KA pada rentang jam ini.'}</div>`;
+    window.Autosave?.changed();
   }
 
   function options(values,current,placeholder){return `<option value="">${placeholder}</option>`+values.map(v=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(v)}</option>`).join('');}
@@ -379,14 +380,76 @@
     saveData();render();
     return {date,report,filled,selected,errors:report.filter(r=>!r.ok).length};
   }
-  async function syncPlanFromServer(){
+  async function syncPlanFromServer(force=false){
     if(!window.DevMode?.loadPlan)return;
+    if(!force&&window.Autosave?.isOn())return; // autosave.js yang mengatur urutannya
     const date=$('#serviceDate').value;
     try{const plan=await window.DevMode.loadPlan(date);if(date!==$('#serviceDate').value||!plan?.text)return;
       const r=applyPlan(plan.text,{fromServer:true});
       if(r.selected)toast(`Rencana jalur ${date} dimuat: ${r.selected} KA dicentang, ${r.filled} jalur terisi.`);}catch{}
   }
-  window.FormLangsir={applyPlan,parsePlan,syncPlanFromServer,date:()=>$('#serviceDate').value};
+
+  /*
+   * DRAF untuk autosave.js: isi satu tanggal dinas dipecah menjadi butir kecil supaya
+   * perubahan dari HP dan PC bisa digabung per KA:
+   *   rec|R|R53 = isian jalur · sel|R|R53 = centang · duty|startTime = data petugas/jam
+   *   nat|R81F  = KA Nataru tambahan (berlaku untuk semua tanggal)
+   * cleanItem memeriksa isi butir (data dari server ikut ditampilkan sebagai HTML).
+   */
+  const touched=new Set(); // centang yang disentuh tangan sebelum autosave tersambung
+  const DUTY_FIELDS=['serviceDay','startTime','endTime','staffSchowing','staffPlr','staffMas','staffPap'];
+  const trackOk=v=>v===''||/^(JAKK [IVX]{1,4}|DAO \d{1,2}[A-Z]?)$/.test(v);
+  function cleanItem(key,value){
+    if(value==null||value===false||value==='')return null;
+    const [kind,a,b]=key.split('|');
+    if(kind==='sel')return /^[RLK]$/.test(a)&&/^[RL]?\d+[A-Z]*$/.test(b||'')?true:null;
+    if(kind==='duty')return DUTY_FIELDS.includes(a)?String(value).slice(0,120):null;
+    if(kind==='rec'){
+      const input=value.input;if(!input||!/^[RL]$/.test(a)||!/^[RL]\d+[A-Z]*$/.test(b||''))return null;
+      const fields=a==='R'?['from','dao','return']:['from','entry','coupling','return'],out={kind:a};
+      if(a==='R'&&input.mode==='bagasi')out.mode='bagasi';
+      for(const f of fields){const v=String(input[f]??'');if(!trackOk(v))return null;out[f]=v;}
+      return value.source==='plan'?{input:out,source:'plan'}:{input:out};
+    }
+    if(kind==='nat'){
+      if(!/^[RL]\d+[A-Z]*$/.test(a||'')||value.code!==a)return null;
+      const t=v=>String(v??'').slice(0,80),base={type:a[0],code:a,name:t(value.name),relasi:t(value.relasi),time:t(value.time)};
+      return a[0]==='R'?{...base,dao:t(value.dao)}:{...base,jakk:t(value.jakk),ket:t(value.ket)};
+    }
+    return null;
+  }
+  function draftCollect(date){
+    const out={},put=(k,v)=>{v=cleanItem(k,v);if(v!==null)out[k]=v;},prefix=`${date}|${state.shift}|`;
+    for(const [k,rec] of Object.entries(state.data.records))if(k.startsWith(prefix))put(`rec|${k.slice(prefix.length)}`,rec);
+    for(const k of state.selected)put(`sel|${k}`,true);
+    const duty=state.data.duty[`${date}|${state.shift}`]||{};for(const f of DUTY_FIELDS)put(`duty|${f}`,duty[f]);
+    for(const k of state.data.nataru)put(`nat|${k.code}`,k);
+    return out;
+  }
+  function draftApply(date,items){
+    const prefix=`${date}|${state.shift}|`,dk=`${date}|${state.shift}`;
+    for(const [key,raw] of Object.entries(items)){
+      const v=cleanItem(key,raw),[kind,a,b]=key.split('|');
+      if(kind==='sel'){if(v)state.selected.add(`${a}|${b}`);else state.selected.delete(`${a}|${b}`);}
+      else if(kind==='duty'){state.data.duty[dk]={...(state.data.duty[dk]||{}),[a]:v||''};}
+      else if(kind==='nat'){state.data.nataru=state.data.nataru.filter(k=>k.code!==a);if(v&&!NATARU_BASE.some(k=>k.code===a))state.data.nataru.push(v);}
+      else if(kind==='rec'){
+        const k=`${prefix}${a}|${b}`,old=state.data.records[k];
+        if(!v){delete state.data.records[k];continue;}
+        const daily=old?.daily_number||nextNumber(date);
+        state.data.records[k]={date,shift:state.shift,type:a,code:b,daily_number:daily,number:old?.number||numberText(daily,date),input:v.input,steps:currentSteps(b,a,v.input),...(v.source?{source:v.source}:{}),updated_at:new Date().toISOString()};
+      }
+    }
+    saveData();loadDuty();render();
+  }
+  const draft={
+    collect:draftCollect,apply:draftApply,clean:cleanItem,touched,
+    selection:()=>[...state.selected],
+    setSelection:list=>{state.selected=new Set(list);},
+    /* Jangan menimpa layar saat petugas sedang mengisi. */
+    busy:()=>$('#routeDialog').open||$('#nataruDialog').open||(!!document.activeElement?.closest?.('.staff-grid')&&document.activeElement.value!==(currentDuty()[document.activeElement.id]||''))
+  };
+  window.FormLangsir={applyPlan,parsePlan,syncPlanFromServer,draft,date:()=>$('#serviceDate').value};
 
   let toastTimer;function toast(message){clearTimeout(toastTimer);const el=$('#toast');el.textContent=message;el.className='toast';el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,3500);}
 
@@ -397,7 +460,7 @@
   $('#hourFrom').onchange=$('#hourTo').onchange=()=>setHours(+$('#hourFrom').value,+$('#hourTo').value);
   $$('[data-preset]').forEach(b=>b.onclick=()=>{const [f,t]=b.dataset.preset.split(',').map(Number);setHours(f,t);});
   $$('.type-tabs button').forEach(b=>b.onclick=()=>{state.view=b.dataset.view;render();});
-  $('#trainList').onchange=e=>{const input=e.target.closest('[data-select-code]');if(!input)return;const key=selectionKey(input.dataset.selectType,input.dataset.selectCode);if(input.checked)state.selected.add(key);else state.selected.delete(key);render();};
+  $('#trainList').onchange=e=>{const input=e.target.closest('[data-select-code]');if(!input)return;const key=selectionKey(input.dataset.selectType,input.dataset.selectCode);touched.add(key);if(input.checked)state.selected.add(key);else state.selected.delete(key);render();};
   $('#trainList').onclick=e=>{const del=e.target.closest('[data-del-nataru]');if(del)return deleteNataru(del.dataset.delNataru);const b=e.target.closest('[data-code]');if(b)openRoute(b.dataset.code,b.dataset.type);};
   $('#addNataru').onclick=openNataru;$('#nataruCode').oninput=syncNataruForm;
   $('#nataruForm').onsubmit=e=>{e.preventDefault();saveNataru();};
@@ -406,10 +469,10 @@
   $('#routeForm').onsubmit=e=>{e.preventDefault();saveRoute();};
   $$('[data-close]').forEach(b=>b.onclick=()=>$('#routeDialog').close());
   $('#deleteRoute').onclick=deleteRoute;$('#clearShift').onclick=clearShift;
-  $('#selectAllShift').onchange=e=>{for(const {code,type} of visibleOrders()){const key=selectionKey(type,code);if(e.target.checked)state.selected.add(key);else state.selected.delete(key);}render();};
-  $('#clearSelection').onclick=()=>{state.selected.clear();render();};
+  $('#selectAllShift').onchange=e=>{for(const {code,type} of visibleOrders()){const key=selectionKey(type,code);touched.add(key);if(e.target.checked)state.selected.add(key);else state.selected.delete(key);}render();};
+  $('#clearSelection').onclick=()=>{for(const key of state.selected)touched.add(key);state.selected.clear();render();};
   $('#downloadExcel').onclick=$('#downloadExcelBottom').onclick=()=>exportOrders();
-  $('#serviceDate').onchange=()=>{loadDuty();render();syncPlanFromServer();};
+  $('#serviceDate').onchange=()=>{window.Autosave?.beforeDateChange();loadDuty();render();if(window.Autosave?.isOn())window.Autosave.start();else syncPlanFromServer();};
   $('#serviceDay').onchange=()=>{syncDayControl();saveDuty();};
   $$('#startTime,#endTime,#staffSchowing,#staffPlr,#staffMas,#staffPap').forEach(el=>el.onchange=saveDuty);
   setHours(0,24);loadDuty();

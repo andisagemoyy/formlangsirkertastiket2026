@@ -11,6 +11,7 @@
   <script defer src="xlsx-template-data.js"></script>
   <script defer src="xlsx-template.js"></script>
   <script defer src="script.js"></script>
+  <script defer src="autosave.js"></script>
   <script defer src="petugas.js"></script>
   <script defer src="devmode.js"></script>
 </head>
@@ -36,6 +37,8 @@
           <label class="date-field">Tanggal dinas<input id="serviceDate" type="date"></label>
         </div>
       </div>
+
+      <p id="autosaveStatus" class="autosave-status" role="status" hidden></p>
 
       <details class="staff-card">
         <summary>Data petugas dan jam <span>opsional · berlaku untuk tanggal ini</span></summary>
@@ -150,7 +153,7 @@
       <div id="planReport" class="plan-report"></div>
     </details>
     <details class="dev-more"><summary>Cadangan (ekspor / impor)</summary>
-      <p>Daftar petugas tersinkron otomatis ke semua PC. Unduh <b>petugas.js</b> sebagai cadangan, atau muat cadangan lalu klik Simpan.</p>
+      <p>Perubahan daftar petugas tersimpan dan tersinkron otomatis ke semua PC. Unduh <b>petugas.js</b> sebagai cadangan, atau muat cadangan lalu klik Simpan.</p>
       <div class="dev-actions"><button type="button" id="devExport" class="ghost">Unduh petugas.js</button><label class="ghost dev-file">Muat petugas.js<input id="devImport" type="file" accept=".js,.json" hidden></label></div>
     </details>
     <details class="dev-more"><summary>Reset mode pengembang</summary>

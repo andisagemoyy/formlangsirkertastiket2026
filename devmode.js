@@ -49,7 +49,7 @@
   function renderSync(){
     const el=$('#devSync');if(!el)return;
     const t={memuat:'Menghubungkan ke server…',sinkron:`Tersinkron ke semua PC${sync.updatedAt?` · terakhir diubah ${fmtTime(sync.updatedAt)}`:''}`,offline:'Server tidak terjangkau: perubahan hanya tersimpan di PC ini.',lokal:'Dibuka dari file: daftar hanya tersimpan di PC ini (tidak sinkron).'}[sync.state];
-    el.textContent=t+(sync.pendingUpload?' · Daftar di PC ini belum ada di server: klik "Simpan daftar" untuk mengunggah.':'');
+    el.textContent=sync.note||t+(sync.pendingUpload?' · Daftar di PC ini belum ada di server: klik "Simpan daftar" untuk mengunggah.':'');
     el.className='dev-sync '+sync.state;
   }
   // Terapkan data server: daftar server menang. Jika server belum pernah diisi,
@@ -62,8 +62,8 @@
     else{list=loadList();sync.pendingUpload=hasLocal()&&list.length>0;}
     syncDatalists();renderSync();
   }
-  async function api(payload,query=''){
-    const res=await fetch(API+query,payload?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),cache:'no-store'}:{cache:'no-store'});
+  async function api(payload,query='',opts={}){
+    const res=await fetch(API+query,payload?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),cache:'no-store',...opts}:{cache:'no-store'});
     let data={};try{data=await res.json();}catch{}
     if(!res.ok){const err=new Error(data.error||`Server ${res.status}`);err.status=res.status;throw err;}
     return data;
@@ -100,6 +100,7 @@
   function setMode(on,password){
     if(on){sess.set(KEY_SESSION,'1');if(password!=null)sess.set(KEY_PASS,password);}else{sess.del(KEY_SESSION);sess.del(KEY_PASS);}
     $('#devBadge').textContent=on?'Mode Pengembang (aktif)':'Mode Pengembang';$('#devBadge').classList.toggle('on',on);
+    window.Autosave?.setOn(on&&REMOTE);
   }
   // ---- Rencana jalur per tanggal (disimpan di server agar sinkron) ----
   const KEY_PLAN='formLangsirPlan:';
@@ -116,7 +117,7 @@
     const date=window.FormLangsir?.date?.()||'';$('#planDate').textContent=date;renderPlanReport(null);
     const plan=await loadPlan(date);$('#planText').value=plan?.text||'';
   }
-  window.DevMode={loadPlan};
+  window.DevMode={loadPlan,lostSession,draft:(date,changes,opts)=>api({action:'draft',password:sess.get(KEY_PASS),date,changes},'',opts)};
 
   async function openPanel(){
     // Cek ulang sesi ke server: password bisa saja sudah diganti/di-reset dari PC lain.
@@ -126,6 +127,24 @@
     }
     else if(!REMOTE)list=loadList();
     renderPanel();preparePlanBox();$('#devPanel').showModal();
+  }
+  // ---- Autosave daftar petugas: tersimpan sendiri sesaat setelah diubah ----
+  let listTimer,listChain=Promise.resolve();
+  function autosaveList(){
+    readRows();clearTimeout(listTimer);sync.note='Menyimpan…';renderSync();
+    listTimer=setTimeout(()=>{listTimer=0;listChain=listChain.then(saveListNow);},700);
+  }
+  function flushList(){if(listTimer){clearTimeout(listTimer);listTimer=0;listChain=listChain.then(saveListNow);}}
+  async function saveListNow(){
+    if(!isOn())return;
+    if($('#devPanel').open)readRows();
+    const clean=list.filter(p=>p.name).map(p=>({...p}));
+    saveList(clean);syncDatalists();
+    if(REMOTE){
+      try{const data=await api({action:'save',password:sess.get(KEY_PASS),petugas:clean},'',{keepalive:true});sync.updatedAt=data.updatedAt;sync.state='sinkron';sync.pendingUpload=false;}
+      catch(err){if(err.status===401)return lostSession();sync.state='offline';}
+    }
+    sync.note='';renderSync();
   }
   function requestDev(){
     if(isOn())return openPanel();
@@ -149,8 +168,9 @@
     $$('[data-dev-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
     $('#devAdd').onclick=()=>{readRows();list.push({role:'SCHOWING',name:'',nipp:''});renderPanel();const last=$$('#devRows [data-f="name"]').pop();last?.focus();};
-    $('#devRows').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;readRows();const p=list[+b.dataset.del];if(p.name&&!confirm(`Hapus ${p.name}?`))return;list.splice(+b.dataset.del,1);renderPanel();};
-    $('#devSave').onclick=async()=>{readRows();list=list.filter(p=>p.name);
+    $('#devRows').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;readRows();const p=list[+b.dataset.del];if(p.name&&!confirm(`Hapus ${p.name}?`))return;list.splice(+b.dataset.del,1);renderPanel();autosaveList();};
+    $('#devRows').oninput=autosaveList;$('#devPanel').addEventListener('close',flushList);
+    $('#devSave').onclick=async()=>{clearTimeout(listTimer);listTimer=0;await listChain;sync.note='';readRows();list=list.filter(p=>p.name);
       if(REMOTE&&sync.state!=='offline'){
         try{applyServer(await api({action:'save',password:sess.get(KEY_PASS),petugas:list}));renderPanel();return toast('Daftar petugas disimpan dan tersinkron ke semua PC.');}
         catch(err){if(err.status===401)return lostSession();if(err.status)return toast('Gagal menyimpan: '+err.message);sync.state='offline';}
@@ -176,7 +196,7 @@
         catch(err){if(err.status===401)return lostSession();return toast('Gagal reset: '+err.message);}
       }else{try{localStorage.removeItem(KEY_LIST);localStorage.removeItem(KEY_HASH);}catch{}list=defaults();syncDatalists();}
       setMode(false);$('#devPanel').close();toast('Mode pengembang direset: daftar petugas kembali ke bawaan dan password kembali ke password awal. Segera ganti password.');};
-    $('#devExit').onclick=()=>{setMode(false);$('#devPanel').close();toast('Mode pengembang dimatikan.');};
+    $('#devExit').onclick=async()=>{flushList();await listChain;await window.Autosave?.flush();setMode(false);$('#devPanel').close();toast('Mode pengembang dimatikan.');};
     $('#planApply').onclick=async()=>{
       const text=$('#planText').value,date=window.FormLangsir.date();
       if(!text.trim())return toast('Tempel dulu daftar rencana jalurnya.');

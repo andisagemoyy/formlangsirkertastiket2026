@@ -197,3 +197,14 @@ RENCANA JALUR (MODE PENGEMBANG)
   database.js (PLAN_RULES). Jalur tetap bisa diubah lewat "Isi jalur".
 - Rencana tersimpan di server per tanggal: PC lain yang membuka tanggal itu
   langsung mendapat centang dan jalur yang sama (isian manual tidak ditimpa).
+
+AUTOSAVE (MODE PENGEMBANG)
+- Berlaku saat situs dibuka dari internet dan Mode Pengembang aktif. Isian jalur,
+  centang, data petugas/jam, dan KA Nataru tambahan tersimpan sendiri ke server.
+- Alur: di HP masuk Mode Pengembang, pilih tanggal dinas, isi jalur dan centang,
+  tunggu tulisan "Autosave aktif · tersimpan". Di PC masuk Mode Pengembang, pilih
+  tanggal yang sama, lalu Cetak Form Terpilih.
+- Centang disimpan per tanggal dinas. Jendela "Isi jalur" tetap perlu ditekan Simpan.
+- Bila internet putus, isian tetap ada di perangkat dan dikirim lagi otomatis.
+- Daftar petugas di panel juga tersimpan otomatis tanpa klik "Simpan daftar".
+- Kode: autosave.js, dan aksi "draft" di netlify/devmode-core.mjs.

@@ -43,6 +43,30 @@ function cleanList(list) {
 }
 const publicView = state => ({ petugas: Array.isArray(state.petugas) ? state.petugas : null, updatedAt: state.updatedAt || null, resetAt: state.resetAt || null, customPassword: !!state.pass });
 
+// Draf isian per tanggal (autosave). Butir tanpa tanggal (KA Nataru tambahan) disimpan di "draft/umum".
+// Nilai null = dihapus / centang dilepas, tetap dicatat agar perangkat lain ikut menghapus.
+const ITEM = /^(rec\|[RL]\|[RL]\d{1,6}[A-Z]{0,3}|sel\|[RLK]\|[RL]?\d{1,6}[A-Z]{0,3}|duty\|[A-Za-z]{1,20}|nat\|[RL]\d{1,6}[A-Z]{0,3})$/;
+function cleanChanges(changes) {
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return null;
+  const entries = Object.entries(changes);
+  if (entries.length > 1000) return null;
+  for (const [k, v] of entries) if (!ITEM.test(k) || JSON.stringify(v ?? null).length > 1000) return null;
+  return entries.map(([k, v]) => [k, v ?? null]);
+}
+// Gabung per butir; tulis bersyarat (etag) supaya HP dan PC yang menyimpan bersamaan tidak saling menimpa.
+async function mergeDraft(store, key, entries) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const found = await store.getWithMetadata(key, { type: 'json', consistency: 'strong' });
+    const items = { ...(found?.data?.items || {}) };
+    if (!entries.length) return items;
+    for (const [k, v] of entries) items[k] = v;
+    const res = await store.setJSON(key, { items, updatedAt: new Date().toISOString() }, found ? { onlyIfMatch: found.etag } : { onlyIfNew: true });
+    if (res?.modified) return items;
+    await sleep(40 + Math.random() * 120);
+  }
+  return null;
+}
+
 export async function handle(req, store) {
   if (req.method === 'GET') {
     const date = new URL(req.url).searchParams.get('date');
@@ -89,6 +113,18 @@ export async function handle(req, store) {
       const plan = { text: planText, updatedAt: now };
       await store.setJSON(`plan/${body.date}`, plan);
       return json({ ok: true, plan });
+    }
+    case 'draft': {
+      // Autosave: kirim perubahan (boleh kosong), terima isi draf terbaru. Wajib password.
+      if (!DATE.test(body.date || '')) return json({ error: 'Tanggal tidak valid.' }, 400);
+      const entries = cleanChanges(body.changes ?? {});
+      if (!entries) return json({ error: 'Data draf tidak valid.' }, 400);
+      const [dated, common] = await Promise.all([
+        mergeDraft(store, `draft/${body.date}`, entries.filter(([k]) => !k.startsWith('nat|'))),
+        mergeDraft(store, 'draft/umum', entries.filter(([k]) => k.startsWith('nat|')))
+      ]);
+      if (!dated || !common) return json({ error: 'Server sibuk, coba lagi.' }, 503);
+      return json({ ok: true, items: { ...dated, ...common } });
     }
     case 'reset':
       // Kembali ke awal: daftar petugas bawaan (petugas.js) dan password awal.
