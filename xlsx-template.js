@@ -121,18 +121,17 @@
     return sheet;
   }
 
-  /* Tinggi satu lembar harus tetap di batas aman printer Epson LX-310 (sekitar
-   * 822 pt seperti template asli). Baris area gerakan yang tinggi (>= 20 pt,
-   * baris 7–17 tiap form) diperkecil ke 70% sehingga tiap lembar ±824 pt dan
-   * form bawah tidak terpotong. Baris judul, tanggal, dan petugas tidak diubah. */
-  const MOVEMENT_ROW_SCALE=0.7;
+  /* Baris area gerakan yang tinggi (>= 20 pt, baris 7–17 tiap form) diperkecil supaya
+   * dua form muat dalam satu lembar. Baris judul, tanggal, dan petugas tidak diubah.
+   * Dibulatkan ke kelipatan 0,75 pt karena Excel menyimpan tinggi baris per piksel. */
+  const MOVEMENT_ROW_SCALE=0.667;
   function compressMovementRows(sheet,count,formStart){
     const heights=new Map([...sheet.matchAll(/<row\s+[^>]*>/g)].map(([tag])=>[Number(tag.match(/\br="(\d+)"/)?.[1]),Number(tag.match(/\bht="([\d.]+)"/)?.[1])]));
     for(let index=0;index<count;index++){
       const start=formStart(index);
       for(let r=7;r<=17;r++){
         const row=start+r,height=heights.get(row);
-        if(height>=20)sheet=setRowHeight(sheet,row,Math.round(height*MOVEMENT_ROW_SCALE*100)/100);
+        if(height>=20)sheet=setRowHeight(sheet,row,Math.round(height*MOVEMENT_ROW_SCALE/0.75)*0.75);
       }
     }
     return sheet;
@@ -142,11 +141,15 @@
    * Kertas Letter dibelah dua di tengah (5,5 inci). Supaya tumpukan kertas bisa dipotong
    * sekaligus, setiap lembar harus persis sama:
    * - semua form memakai tinggi baris form 1 (form bawah tidak lagi lebih pendek);
-   * - form atas berada di tengah setengah lembar bagian atas, form bawah di tengah setengah
-   *   lembar bagian bawah, dengan jarak dari garis potong yang sama;
+   * - form atas seluruhnya di atas garis potong, form bawah seluruhnya di bawahnya;
    * - lembar ke-2 dst. tidak lagi bergeser satu baris kosong dibanding lembar 1.
+   *
+   * PENTING: di printer Epson LX-310, Excel membulatkan tiap baris ke resolusi printer sehingga
+   * baris menjadi sampai ±13% lebih tinggi daripada di file (diukur dari pratinjau cetak
+   * 22-12-2026; baris Nama/NIPP form bawah terlempar ke lembar baru). Karena itu tata letak
+   * harus tetap muat bila baris melar 15%: 34 + 2 x form x 1,15 + jeda < 778 pt.
    */
-  const PAGE_HEIGHT_PT=792,HALF_PT=PAGE_HEIGHT_PT/2,PAD_ROW_PT=15,FORM_SCALE=72;
+  const PAGE_HEIGHT_PT=792,HALF_PT=PAGE_HEIGHT_PT/2,PAD_ROW_PT=15,END_ROW_PT=3,FORM_SCALE=70,TOP_PT=34,CUT_CLEARANCE_PT=8;
   /* Seperti setRowHeight, tetapi membuat baris kosong bila baris itu belum ada di template. */
   function forceRowHeight(sheet,row,height){
     if(new RegExp(`<row\\s+[^>]*\\br="${row}"`).test(sheet))return setRowHeight(sheet,row,height);
@@ -166,16 +169,15 @@
       const start=formStart(index);
       for(let r=1;r<=25;r++)sheet=forceRowHeight(sheet,start+r,model[r]);
     }
-    /* Jarak antara awal form atas dan awal form bawah = setengah tinggi kertas (sebelum skala). */
-    const gap=Math.round((HALF_PT/scale-formPt)*100)/100;
+    /* Tanpa pelebaran baris pun, form bawah mulai sedikit di bawah garis potong. */
+    const gap=Math.round((HALF_PT+CUT_CLEARANCE_PT-TOP_PT-formPt*scale)/scale/0.75)*0.75;
     if(count>1)sheet=forceRowHeight(sheet,26,PAD_ROW_PT);
     for(let index=1;index<count;index+=2){
       const row=formStart(index);
       sheet=forceRowHeight(sheet,row,index===1?Math.round((gap-PAD_ROW_PT)*100)/100:gap);
-      if(index+1<count)sheet=forceRowHeight(sheet,formStart(index+1),PAD_ROW_PT);
+      if(index+1<count)sheet=forceRowHeight(sheet,formStart(index+1),END_ROW_PT);
     }
-    /* Margin atas: form ditaruh di tengah setengah lembar. */
-    const top=Math.max(0.2,(HALF_PT-formPt*scale)/2/72);
+    const top=TOP_PT/72;
     sheet=sheet.replace(/<pageMargins\b[^>]*\/>/,tag=>tag.replace(/\btop="[^"]*"/,`top="${top.toFixed(4)}"`).replace(/\bheader="[^"]*"/,'header="0.1"').replace(/\bfooter="[^"]*"/,'footer="0.1"'));
     return sheet;
   }

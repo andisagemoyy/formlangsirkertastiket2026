@@ -90,8 +90,9 @@ Ekspor form terpilih dibuat memanjang ke bawah dalam satu sheet bernama
 "Form Langsir". Dua form ditempatkan pada setiap lembar Letter: satu di setengah
 atas dan satu di setengah bawah. Garis potong tepat di tengah kertas (5,5 inci)
 dan tidak mengenai form. Letak form SAMA PERSIS di semua lembar, jadi tumpukan
-kertas bisa dipotong sekaligus. Setiap form berada di tengah potongannya.
-Skala cetak 72% (juga untuk satu form), aman untuk printer Epson LX-310.
+kertas bisa dipotong sekaligus. Garis potong selalu jatuh di
+ruang kosong antara dua form. Skala cetak 70% (juga untuk satu form). Tata letak
+dibuat longgar karena baris di printer Epson LX-310 tercetak sekitar 13% lebih tinggi.
 Contoh: 2 form menjadi 1 lembar, 6 form menjadi 3 lembar. Jika jumlah form
 ganjil, form terakhir berada di setengah atas dan setengah bawah kosong.
 
